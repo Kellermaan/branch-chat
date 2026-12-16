@@ -1,0 +1,26 @@
+{
+  "name": "branch-chat",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "packageManager": "pnpm@11.25.0",
+  "scripts": {
+    "dev": "pnpm --parallel --filter @branch-chat/server --filter @branch-chat/web dev",
+    "build": "pnpm --filter @branch-chat/web build && pnpm --filter @branch-chat/server build",
+    "start": "pnpm --filter @branch-chat/server start",
+    "test": "pnpm --filter @branch-chat/server test && pnpm --filter @branch-chat/web test",
+    "test:server": "pnpm --filter @branch-chat/server test",
+    "test:web": "pnpm --filter @branch-chat/web test",
+    "typecheck": "pnpm -r typecheck",
+    "lint": "eslint .",
+    "validate": "pnpm typecheck && pnpm lint && pnpm test && pnpm build",
+    "commit:check": "node scripts/validate-commit-msg.mjs"
+  },
+  "devDependencies": {
+    "@eslint/js": "10.0.1",
+    "eslint": "10.17.0",
+    "globals": "17.15.0",
+    "typescript": "5.9.3",
+    "typescript-eslint": "8.76.0"
+  }
+}
