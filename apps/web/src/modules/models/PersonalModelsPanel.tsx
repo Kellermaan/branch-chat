@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
+  AlertTriangle,
   CheckCircle2,
   KeyRound,
   LoaderCircle,
@@ -14,6 +15,7 @@ import {
 import type { UserModelConfigView } from '@branch-chat/shared';
 import { ApiError } from '../../lib/api';
 import { formatNumber } from '../../lib/format';
+import { useOnlineStatus } from '../../lib/hooks';
 import { queryKeys } from '../../lib/query-keys';
 import { ModelSourceBadge } from './ModelSelector';
 import { modelsApi, type CreateUserModelInput, type UpdateUserModelInput } from './models-api';
@@ -76,9 +78,11 @@ function parseOptionalPrice(value: string): number | null {
 
 function ModelForm({
   model,
+  online,
   onDone
 }: {
   model: UserModelConfigView | null;
+  online: boolean;
   onDone: () => void;
 }) {
   const queryClient = useQueryClient();
@@ -108,6 +112,10 @@ function ModelForm({
   }
 
   async function testConnection() {
+    if (!online) {
+      setError('当前处于离线状态，无法测试模型连接。');
+      return;
+    }
     setError(null);
     setTestMessage(null);
     if (model) {
@@ -150,6 +158,10 @@ function ModelForm({
 
   async function handleSubmit(event: FormEvent) {
     event.preventDefault();
+    if (!online) {
+      setError('当前处于离线状态，无法保存模型。');
+      return;
+    }
     setError(null);
     setTestMessage(null);
     const dimensionError = validateDimensions();
@@ -223,6 +235,12 @@ function ModelForm({
         </button>
       </div>
       {error ? <div className="models-alert models-alert-error" role="alert">{error}</div> : null}
+      {!online ? (
+        <div className="models-alert models-alert-warning" role="status">
+          <AlertTriangle size={15} aria-hidden="true" />
+          当前离线，无法测试连接或保存模型。已填写内容会保留到重新连接。
+        </div>
+      ) : null}
       {testMessage ? (
         <div className="models-alert models-alert-success" role="status">
           <CheckCircle2 size={15} aria-hidden="true" /> {testMessage}
@@ -274,13 +292,13 @@ function ModelForm({
         </label>
       </div>
       <div className="personal-model-actions">
-        <button type="button" className="models-secondary-button" onClick={testConnection} disabled={testing || pending}>
+        <button type="button" className="models-secondary-button" onClick={testConnection} disabled={testing || pending || !online}>
           {testing ? <LoaderCircle className="models-spin" size={15} aria-hidden="true" /> : <PlugZap size={15} aria-hidden="true" />}
           测试连接
         </button>
         <div className="personal-model-actions-right">
           <button type="button" className="models-text-button" onClick={onDone}>取消</button>
-          <button type="submit" className="models-primary-button" disabled={pending || testing}>
+          <button type="submit" className="models-primary-button" disabled={pending || testing || !online}>
             {pending ? <LoaderCircle className="models-spin" size={15} aria-hidden="true" /> : null}
             {pending ? '正在保存…' : '保存模型'}
           </button>
@@ -292,10 +310,12 @@ function ModelForm({
 
 function DeleteModelDialog({
   model,
+  online,
   onCancel,
   onDeleted
 }: {
   model: UserModelConfigView;
+  online: boolean;
   onCancel: () => void;
   onDeleted: () => void;
 }) {
@@ -306,6 +326,10 @@ function DeleteModelDialog({
 
   async function handleDelete(event: FormEvent) {
     event.preventDefault();
+    if (!online) {
+      setError('当前处于离线状态，无法删除模型。');
+      return;
+    }
     setError(null);
     setPending(true);
     try {
@@ -336,13 +360,19 @@ function DeleteModelDialog({
         </div>
         <p>删除“{model.name}”后，历史节点仍保留模型记录，但该模型不能再用于新节点。此操作不可恢复。</p>
         {error ? <div className="models-alert models-alert-error" role="alert">{error}</div> : null}
+        {!online ? (
+          <div className="models-alert models-alert-warning" role="status">
+            <AlertTriangle size={15} aria-hidden="true" />
+            当前离线，无法删除模型。输入内容会保留到重新连接。
+          </div>
+        ) : null}
         <label className="models-field">
           <span>输入当前账号密码确认</span>
           <input type="password" value={password} onChange={(event) => setPassword(event.target.value)} autoComplete="current-password" required />
         </label>
         <div className="models-dialog-actions">
           <button type="button" className="models-text-button" onClick={onCancel}>取消</button>
-          <button type="submit" className="models-danger-button" disabled={pending || !password}>
+          <button type="submit" className="models-danger-button" disabled={pending || !password || !online}>
             {pending ? '正在删除…' : '确认删除'}
           </button>
         </div>
@@ -353,6 +383,7 @@ function DeleteModelDialog({
 
 export function PersonalModelsPanel() {
   const queryClient = useQueryClient();
+  const online = useOnlineStatus();
   const modelsQuery = useQuery({ queryKey: queryKeys.models.personal, queryFn: modelsApi.personal });
   const [editing, setEditing] = useState<UserModelConfigView | 'new' | null>(null);
   const [deleting, setDeleting] = useState<UserModelConfigView | null>(null);
@@ -397,7 +428,13 @@ export function PersonalModelsPanel() {
           <h3 id="personal-models-title">我的模型</h3>
           <p>密钥仅加密保存在服务端，界面只显示掩码，不会进入导出或备份。</p>
         </div>
-        <button type="button" className="models-primary-button" onClick={() => setEditing('new')}>
+        <button
+          type="button"
+          className="models-primary-button"
+          onClick={() => setEditing('new')}
+          disabled={!online}
+          title={!online ? '当前离线，无法添加自有模型' : '添加自有模型'}
+        >
           <Plus size={16} aria-hidden="true" /> 添加自有模型
         </button>
       </div>
@@ -406,6 +443,7 @@ export function PersonalModelsPanel() {
       {editing ? (
         <ModelForm
           model={editing === 'new' ? null : editing}
+          online={online}
           onDone={() => {
             setEditing(null);
             void refresh();
@@ -449,7 +487,7 @@ export function PersonalModelsPanel() {
                 className="models-icon-button"
                 title={model.enabled ? '停用模型' : '启用模型'}
                 aria-label={`${model.enabled ? '停用' : '启用'} ${model.name}`}
-                disabled={toggleMutation.isPending}
+                disabled={!online || toggleMutation.isPending}
                 onClick={() => {
                   setNotice(null);
                   setError(null);
@@ -463,7 +501,7 @@ export function PersonalModelsPanel() {
                 className="models-icon-button"
                 title="测试连接"
                 aria-label={`测试 ${model.name} 连接`}
-                disabled={testMutation.isPending}
+                disabled={!online || testMutation.isPending}
                 onClick={() => {
                   setNotice(null);
                   setError(null);
@@ -477,6 +515,7 @@ export function PersonalModelsPanel() {
                 className="models-icon-button"
                 title="编辑模型"
                 aria-label={`编辑 ${model.name}`}
+                disabled={!online}
                 onClick={() => setEditing(model)}
               >
                 <Pencil size={16} aria-hidden="true" />
@@ -486,6 +525,7 @@ export function PersonalModelsPanel() {
                 className="models-icon-button models-icon-danger"
                 title="删除模型"
                 aria-label={`删除 ${model.name}`}
+                disabled={!online}
                 onClick={() => setDeleting(model)}
               >
                 <Trash2 size={16} aria-hidden="true" />
@@ -497,6 +537,7 @@ export function PersonalModelsPanel() {
       {deleting ? (
         <DeleteModelDialog
           model={deleting}
+          online={online}
           onCancel={() => setDeleting(null)}
           onDeleted={() => {
             setDeleting(null);

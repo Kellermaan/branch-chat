@@ -235,6 +235,11 @@
   color: #172126;
 }
 
+.models-icon-button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
 .models-icon-danger:hover:not(:disabled) {
   border-color: #efc6c3;
   background: #fff3f2;
@@ -255,6 +260,12 @@
   border: 1px solid #efc6c3;
   background: #fff4f3;
   color: #8f2520;
+}
+
+.models-alert-warning {
+  border: 1px solid #e6c78e;
+  background: #fff8e8;
+  color: #7c4a0d;
 }
 
 .models-alert-success {
