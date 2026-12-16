@@ -139,7 +139,7 @@
 - `scope` 使用实际模块名，例如 `auth`、`admin`、`threads`、`canvas`、`merge`、`export`、`model-config`、`model-catalog`、`api`、`persistence`、`jobs`、`infra`。
 - `summary` 使用祈使语气，说明“做了什么”，不以句号结尾，建议不超过 72 个字符。
 - 禁止使用 `WIP`、`update`、`fix bug`、`changes`、`misc` 等无法表达意图的标题。
-- 同一仓库中标题语言保持一致；推荐使用英文标题，正文可使用中文。
+- commit 标题和正文全部使用英文；代码标识符、命令、路径和专有名词保持原样。
 
 ### 3.2 正文必须写清楚
 
@@ -149,24 +149,24 @@
 <type>(<scope>): <summary>
 
 Why:
-- 说明要解决的问题、触发原因或对应的产品目标。
+- Explain the problem, trigger, or product goal.
 
 What:
-- 说明本 commit 实际修改了什么，以及为什么只改这些。
+- Describe what changed and why the scope is limited to these files.
 
 Behavior:
-- 说明用户可见行为、接口行为或数据行为的变化。
-- 无行为变化时写“无用户可见变化”。
+- Describe user-visible, API, or data behavior changes.
+- Write "No user-visible behavior change" when none.
 
 Validation:
-- 列出实际运行的命令及结果。
-- 未运行的检查必须写明“未运行”及原因。
+- List commands actually run and their results.
+- Mark checks not run as "Not run" with the reason.
 
 Risks:
-- 说明兼容性、迁移、回滚或安全风险；没有明显风险时写“低风险”并简述原因。
+- Describe compatibility, migration, rollback, or security risks; use "Low risk" with a brief reason when none.
 
 Refs:
-- PRD FR/AC、issue、设计文档或 ADR 编号。
+- PRD FR/AC, issue, design document, or ADR reference.
 ```
 
 正文要求：
@@ -185,17 +185,17 @@ Refs:
 feat(api): scope thread queries to the authenticated account
 
 Why:
-- P0 账号必须严格隔离个人工作区，不能依赖前端隐藏其他账号数据。
-- 仅校验登录态不足以阻止通过对象 ID 访问他人会话。
+- P0 accounts must isolate personal workspaces on the server instead of relying on hidden UI.
+- Authentication alone does not prevent access to another account's thread by object ID.
 
 What:
-- 在会话查询和写入路径中统一从服务端登录态取得账号 ID。
-- 拒绝客户端传入的 owner 字段，并补充跨账号访问测试。
-- 未修改画布和会话展示逻辑，相关 UI 由后续 threads commit 接入。
+- Derive the account ID from the server session in thread read and write paths.
+- Ignore client-supplied owner fields and add cross-account access tests.
+- Leave canvas and thread presentation unchanged; the threads UI commit will wire this in.
 
 Behavior:
-- 账号 A 访问账号 B 的会话时返回不可访问，且不泄露对象内容。
-- 同一账号的跨设备读取仍返回原有会话数据。
+- Account A receives an inaccessible response for Account B's thread without leaking object content.
+- Cross-device reads within the same account return the existing thread data.
 
 Validation:
 - `pnpm test -- api/threads`: passed
@@ -203,9 +203,10 @@ Validation:
 - `pnpm lint`: passed
 
 Risks:
-- 依赖现有登录中间件；旧的无账号数据迁移不在本 commit 范围内。
+- Depends on the existing authentication middleware; migrating legacy ownerless data is outside this commit.
 
-Refs: PRD FR-9.4, AC-26
+Refs:
+- PRD FR-9.4, AC-26
 ```
 
 不合格的示例：
@@ -412,7 +413,7 @@ feat: update auth and fix some bugs
 - [ ] 改动对应明确需求或缺陷，没有实现额外功能。
 - [ ] 已阅读相关代码、测试和 PRD 条款。
 - [ ] 遵循最小修改原则，没有无关重构、格式化或依赖变更。
-- [ ] 每个 commit 只覆盖一个模块、一个逻辑目的，并包含详细 commit log。
+- [ ] 每个 commit 只覆盖一个模块、一个逻辑目的，并包含详细英文 commit log。
 - [ ] 新增或修改的行为有测试，缺陷修复有回归测试。
 - [ ] 已运行相关测试、类型检查和 lint；未运行项已说明原因。
 - [ ] 已检查账号隔离、权限、密钥脱敏和输入校验。
