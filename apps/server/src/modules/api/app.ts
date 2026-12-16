@@ -10,6 +10,7 @@ import { toErrorPayload } from '../infra/errors.js';
 import type { AuthService } from '../auth/service.js';
 import type { ContextService } from '../context/service.js';
 import type { ConversationService } from '../conversation/service.js';
+import type { GenerationJobManager } from '../jobs/service.js';
 import type { MergeService } from '../merge/service.js';
 import type { ModelCatalogService } from '../model-catalog/service.js';
 import type { ModelConfigService } from '../model-config/service.js';
@@ -18,6 +19,7 @@ import { createAuthRouter } from './routes/auth.js';
 import { createAdminModelsRouter } from './routes/admin-models.js';
 import { createContextRouter } from './routes/context.js';
 import { createConversationRouter } from './routes/conversation.js';
+import { createJobsRouter } from './routes/jobs.js';
 import { createMergeRouter } from './routes/merge.js';
 import { createModelsRouter } from './routes/models.js';
 import { createThreadsRouter } from './routes/threads.js';
@@ -33,6 +35,7 @@ export interface AppDependencies {
   context?: ContextService;
   conversation?: ConversationService;
   merge?: MergeService;
+  jobs?: GenerationJobManager;
   emailSender: EmailSender;
   clock?: Clock;
   rateLimiter?: RateLimiter;
@@ -93,6 +96,9 @@ export function createApp(deps: AppDependencies): Express {
       '/api/threads',
       createMergeRouter({ auth: deps.auth, merge: deps.merge, limiter })
     );
+  }
+  if (deps.jobs && deps.threads) {
+    app.use('/api/threads', createJobsRouter({ auth: deps.auth, threads: deps.threads, jobs: deps.jobs }));
   }
 
   app.use('/api', notFoundHandler);
