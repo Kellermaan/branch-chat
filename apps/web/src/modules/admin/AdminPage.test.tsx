@@ -151,6 +151,17 @@ describe('AdminPage model catalog', () => {
     expect(await screen.findByRole('button', { name: '停用 Granted Model' })).toBeDisabled();
   });
 
+  it('opens grant management only for admin-granted models', async () => {
+    renderAdmin();
+
+    expect(await screen.findByRole('button', { name: '管理 Granted Model 授权' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: '管理 System Model 授权' })).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: '管理 Granted Model 授权' }));
+
+    expect(await screen.findByRole('heading', { name: '管理授权：Granted Model' })).toBeInTheDocument();
+    expect(screen.getByText('user@example.com')).toBeInTheDocument();
+  });
+
   it('offers a catalog refresh when a toggle hits a version conflict', async () => {
     renderAdmin({
       models: [grantedModel],
