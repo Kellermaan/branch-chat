@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { ChevronDown, LogOut, Settings } from 'lucide-react';
+import { ChevronDown, LogOut, Settings, ShieldCheck } from 'lucide-react';
 import { useAuth } from '../auth/AuthProvider';
 
 export function AccountMenu() {
@@ -35,6 +35,11 @@ export function AccountMenu() {
     return null;
   }
 
+  const destination =
+    user.role === 'admin'
+      ? { to: '/admin', label: '管理员后台', Icon: ShieldCheck }
+      : { to: '/workspace/settings', label: '账号设置', Icon: Settings };
+
   async function handleLogout() {
     setOpen(false);
     await logout();
@@ -63,8 +68,8 @@ export function AccountMenu() {
               <span>{user.role === 'admin' ? '管理员' : '个人账号'}</span>
             </div>
           </div>
-          <Link className="account-menu-item" to="/workspace/settings" role="menuitem" onClick={() => setOpen(false)}>
-            <Settings size={15} aria-hidden="true" /> 账号设置
+          <Link className="account-menu-item" to={destination.to} role="menuitem" onClick={() => setOpen(false)}>
+            <destination.Icon size={15} aria-hidden="true" /> {destination.label}
           </Link>
           <button type="button" className="account-menu-item" role="menuitem" onClick={() => void handleLogout()}>
             <LogOut size={15} aria-hidden="true" /> 退出登录
