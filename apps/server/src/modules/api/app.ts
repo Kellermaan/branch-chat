@@ -10,9 +10,11 @@ import { toErrorPayload } from '../infra/errors.js';
 import type { AuthService } from '../auth/service.js';
 import type { ModelCatalogService } from '../model-catalog/service.js';
 import type { ModelConfigService } from '../model-config/service.js';
+import type { ThreadService } from '../threads/service.js';
 import { createAuthRouter } from './routes/auth.js';
 import { createAdminModelsRouter } from './routes/admin-models.js';
 import { createModelsRouter } from './routes/models.js';
+import { createThreadsRouter } from './routes/threads.js';
 import { notFoundHandler, sameOriginGuard, securityHeaders } from './http.js';
 
 export interface AppDependencies {
@@ -21,6 +23,7 @@ export interface AppDependencies {
   auth: AuthService;
   modelCatalog: ModelCatalogService;
   modelConfig: ModelConfigService;
+  threads?: ThreadService;
   emailSender: EmailSender;
   clock?: Clock;
   rateLimiter?: RateLimiter;
@@ -60,6 +63,9 @@ export function createApp(deps: AppDependencies): Express {
     })
   );
   app.use('/api/admin', createAdminModelsRouter({ auth: deps.auth, catalog: deps.modelCatalog }));
+  if (deps.threads) {
+    app.use('/api/threads', createThreadsRouter({ auth: deps.auth, threads: deps.threads }));
+  }
 
   app.use('/api', notFoundHandler);
 
