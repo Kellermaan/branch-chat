@@ -1,0 +1,98 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import type { UserSummary } from '@branch-chat/shared';
+import { AuthProvider } from '../auth/AuthProvider';
+import { AppRoutes } from './AppShell';
+
+const verifiedUser: UserSummary = {
+  id: '00000000-0000-4000-8000-000000000001',
+  email: 'user@example.com',
+  role: 'user',
+  emailVerified: true,
+  createdAt: '2026-12-16T00:00:00.000Z',
+  version: 1
+};
+
+const adminUser: UserSummary = {
+  ...verifiedUser,
+  id: '00000000-0000-4000-8000-000000000002',
+  email: 'admin@example.com',
+  role: 'admin'
+};
+
+function jsonResponse(body: unknown, status = 200) {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { 'Content-Type': 'application/json' }
+  });
+}
+
+function renderRoutes(path: string, user: UserSummary | null) {
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (input: RequestInfo | URL) => {
+      if (String(input) === '/api/auth/me') {
+        return user
+          ? jsonResponse({ user, csrfToken: 'csrf-token', expiresAt: '2027-01-15T00:00:00.000Z' })
+          : jsonResponse({ error: { code: 'UNAUTHENTICATED', message: '请先登录。' } }, 401);
+      }
+      return jsonResponse({}, 404);
+    })
+  );
+  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+
+  return render(
+    <QueryClientProvider client={queryClient}>
+      <AuthProvider>
+        <MemoryRouter initialEntries={[path]}>
+          <AppRoutes />
+        </MemoryRouter>
+      </AuthProvider>
+    </QueryClientProvider>
+  );
+}
+
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+});
+
+describe('application shell routes', () => {
+  it('redirects unauthenticated workspace visits to login', async () => {
+    renderRoutes('/workspace', null);
+
+    expect(await screen.findByRole('heading', { name: '登录 Branch Chat' })).toBeInTheDocument();
+  });
+
+  it('renders the workspace for a verified user', async () => {
+    renderRoutes('/workspace', verifiedUser);
+
+    expect(await screen.findByRole('heading', { name: '个人工作区' })).toBeInTheDocument();
+  });
+
+  it('redirects unverified accounts to the verification gate', async () => {
+    renderRoutes('/workspace', { ...verifiedUser, emailVerified: false });
+
+    expect(await screen.findByRole('heading', { name: '请验证你的邮箱' })).toBeInTheDocument();
+  });
+
+  it('separates administrator and user destinations', async () => {
+    const adminRender = renderRoutes('/workspace', adminUser);
+    expect(await screen.findByRole('heading', { name: '管理员后台' })).toBeInTheDocument();
+    adminRender.unmount();
+
+    renderRoutes('/admin', verifiedUser);
+    expect(await screen.findByRole('heading', { name: '个人工作区' })).toBeInTheDocument();
+  });
+
+  it('shows a global offline notice without hiding the current route', async () => {
+    vi.spyOn(window.navigator, 'onLine', 'get').mockReturnValue(false);
+    renderRoutes('/login', null);
+
+    expect(await screen.findByRole('heading', { name: '登录 Branch Chat' })).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByText(/当前离线，无法保存修改/)).toBeInTheDocument());
+  });
+});
