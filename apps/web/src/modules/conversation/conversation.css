@@ -108,6 +108,12 @@
   color: #9c2b25;
 }
 
+.conversation-alert-warning {
+  border: 1px solid #e6c78e;
+  background: #fff8e8;
+  color: #7c4a0d;
+}
+
 .conversation-conflict {
   display: flex;
   flex-wrap: wrap;

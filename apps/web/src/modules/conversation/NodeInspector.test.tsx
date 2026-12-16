@@ -87,7 +87,7 @@ function renderInspector(
       <NodeInspector {...props} />
     </QueryClientProvider>
   );
-  return { ...result, props };
+  return { ...result, props, queryClient };
 }
 
 afterEach(() => {
@@ -293,5 +293,62 @@ describe('NodeInspector', () => {
     renderInspector({ status: 'generating', answer: '', completedAt: null });
     expect(screen.getByText(/当前节点尚未完成/)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /导出当前上下文/ })).toBeDisabled();
+  });
+
+  it('blocks node mutations while offline and preserves the inspector state', async () => {
+    renderInspector({ status: 'stopped', answer: 'partial', completedAt: null }, { online: false });
+
+    expect(screen.getByText(/当前离线，无法修改、停止、重试或删除节点/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '重命名节点' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: /删除节点/ })).toBeDisabled();
+    await userEvent.click(screen.getByRole('button', { name: '重试' }));
+    expect(screen.getByRole('button', { name: '确认重试' })).toBeDisabled();
+  });
+
+  it('keeps a node rename draft and blocks saving when connectivity drops', async () => {
+    const { rerender, props, queryClient } = renderInspector();
+    await userEvent.click(screen.getByRole('button', { name: '重命名节点' }));
+    const input = screen.getByLabelText('节点标题');
+    await userEvent.clear(input);
+    await userEvent.type(input, 'Offline draft');
+
+    rerender(
+      <QueryClientProvider client={queryClient}>
+        <NodeInspector {...props} online={false} />
+      </QueryClientProvider>
+    );
+
+    expect(await screen.findByText(/当前离线，无法修改、停止、重试或删除节点/)).toBeInTheDocument();
+    expect(input).toHaveValue('Offline draft');
+    expect(screen.getByRole('button', { name: '保存' })).toBeDisabled();
+  });
+
+  it('blocks an already-open delete confirmation when connectivity drops', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => jsonResponse({
+        preview: {
+          nodeId: node().id,
+          title: 'Root node',
+          descendantCount: 0,
+          nodeCount: 1,
+          nodeIds: [node().id],
+          nodes: [{ id: node().id, title: 'Root node', kind: 'message', status: 'completed' }],
+          includesLongAnswer: false
+        }
+      }))
+    );
+    const { rerender, props, queryClient } = renderInspector();
+    await userEvent.click(screen.getByRole('button', { name: /删除节点/ }));
+    await screen.findByRole('dialog', { name: '删除节点' });
+
+    rerender(
+      <QueryClientProvider client={queryClient}>
+        <NodeInspector {...props} online={false} />
+      </QueryClientProvider>
+    );
+
+    expect(await screen.findByText('当前离线，无法删除节点。')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: `确认删除节点 ${node().title}` })).toBeDisabled();
   });
 });

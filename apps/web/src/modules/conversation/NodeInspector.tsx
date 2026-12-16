@@ -74,6 +74,7 @@ function DeleteNodeDialog({
   error,
   pending,
   conflict,
+  online,
   onCancel,
   onConfirm,
   onRefresh
@@ -83,6 +84,7 @@ function DeleteNodeDialog({
   error: string | null;
   pending: boolean;
   conflict: boolean;
+  online: boolean;
   onCancel: () => void;
   onConfirm: () => void;
   onRefresh: () => Promise<unknown>;
@@ -132,6 +134,11 @@ function DeleteNodeDialog({
           <p className="conversation-dialog-note">该节点包含较长回答内容，删除后不可恢复。</p>
         ) : null}
         <p className="conversation-dialog-note">删除后节点、子树和相连关系会一并移除，P0 不提供撤销。</p>
+        {!online ? (
+          <div className="conversation-alert conversation-alert-warning" role="status">
+            <AlertTriangle size={15} aria-hidden="true" /> 当前离线，无法删除节点。
+          </div>
+        ) : null}
         {conflict ? <ConflictNotice onRefresh={onRefresh} /> : null}
         {error && !conflict ? <div className="conversation-alert conversation-alert-error" role="alert">{error}</div> : null}
         <div className="conversation-dialog-actions">
@@ -142,7 +149,7 @@ function DeleteNodeDialog({
             type="button"
             className="conversation-danger-button"
             onClick={onConfirm}
-            disabled={pending}
+            disabled={pending || !online}
             aria-label={`确认删除节点 ${node.title}`}
           >
             {pending ? <LoaderCircle className="conversation-spin" size={15} aria-hidden="true" /> : <Trash2 size={15} aria-hidden="true" />}
@@ -221,6 +228,10 @@ export function NodeInspector({
 
   async function handleRename(event: FormEvent) {
     event.preventDefault();
+    if (!online) {
+      setRenameError('当前处于离线状态，无法保存节点修改。');
+      return;
+    }
     const trimmed = titleDraft.trim();
     if (!trimmed) {
       setRenameError('节点标题不能为空。');
@@ -252,6 +263,10 @@ export function NodeInspector({
   }
 
   async function handleStop() {
+    if (!online) {
+      setActionError('当前处于离线状态，无法停止生成。');
+      return;
+    }
     setActionError(null);
     setStopping(true);
     try {
@@ -273,6 +288,10 @@ export function NodeInspector({
   }
 
   async function handleRetry() {
+    if (!online) {
+      setRetryError('当前处于离线状态，无法重试。');
+      return;
+    }
     if (!retryModel) {
       setRetryError('请先选择当前可用的模型。');
       return;
@@ -317,6 +336,10 @@ export function NodeInspector({
 
   async function handleDelete() {
     if (!deletePreview) {
+      return;
+    }
+    if (!online) {
+      setDeleteError('当前处于离线状态，无法删除节点。');
       return;
     }
     setDeleteError(null);
@@ -377,6 +400,12 @@ export function NodeInspector({
       </header>
 
       <div className="node-inspector-body">
+        {!online ? (
+          <div className="conversation-alert conversation-alert-warning" role="status">
+            <AlertTriangle size={15} aria-hidden="true" />
+            当前离线，无法修改、停止、重试或删除节点。已输入内容会保留到重新连接。
+          </div>
+        ) : null}
         {renaming ? (
           <form className="node-rename-form" onSubmit={handleRename}>
             <label htmlFor="node-rename-input">节点标题</label>
@@ -389,7 +418,7 @@ export function NodeInspector({
                 onChange={(event) => setTitleDraft(event.target.value)}
                 disabled={renamePending}
               />
-              <button type="submit" className="conversation-primary-button" disabled={renamePending}>
+              <button type="submit" className="conversation-primary-button" disabled={renamePending || !online}>
                 {renamePending ? '保存中…' : '保存'}
               </button>
               <button type="button" className="conversation-text-button" onClick={() => setRenaming(false)} disabled={renamePending}>
@@ -412,8 +441,9 @@ export function NodeInspector({
                 setRenameConflict(false);
                 setRenaming(true);
               }}
+              disabled={!online}
+              title={!online ? '当前离线，无法重命名节点' : '重命名节点'}
               aria-label="重命名节点"
-              title="重命名节点"
             >
               <Pencil size={15} aria-hidden="true" />
             </button>
@@ -600,8 +630,8 @@ export function NodeInspector({
           type="button"
           className="conversation-danger-outline-button"
           onClick={() => void openDeletePreview()}
-          disabled={isGenerating}
-          title={isGenerating ? '请先停止生成再删除' : '删除节点'}
+          disabled={isGenerating || !online}
+          title={!online ? '当前离线，无法删除节点' : isGenerating ? '请先停止生成再删除' : '删除节点'}
         >
           <Trash2 size={15} aria-hidden="true" /> 删除节点
         </button>
@@ -615,6 +645,7 @@ export function NodeInspector({
           error={deleteError}
           pending={deletePending}
           conflict={deleteConflict}
+          online={online}
           onCancel={() => {
             setDeletePreview(null);
             setDeleteError(null);
