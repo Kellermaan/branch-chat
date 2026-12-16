@@ -27,6 +27,7 @@ import { formatCost, formatDateTime, formatModelPrice, formatTokens } from '../.
 import { queryKeys } from '../../lib/query-keys';
 import { ModelSelector, ModelSnapshotSummary } from '../models/ModelSelector';
 import { findAvailableModel } from '../models/models-api';
+import { NodeExportPanel } from '../export/NodeExportPanel';
 import { conversationApi, type DeleteNodePreview } from './conversation-api';
 import { MarkdownAnswer } from './MarkdownAnswer';
 import './conversation.css';
@@ -35,6 +36,7 @@ export interface NodeInspectorProps {
   threadId: string;
   node: NodeView;
   availableModels: AvailableModel[];
+  preferredModel?: ModelRef | null;
   generating: boolean;
   online: boolean;
   onClose: () => void;
@@ -156,6 +158,7 @@ export function NodeInspector({
   threadId,
   node,
   availableModels,
+  preferredModel = null,
   generating,
   online,
   onClose,
@@ -526,6 +529,14 @@ export function NodeInspector({
             )}
           </div>
         ) : null}
+
+        <NodeExportPanel
+          threadId={threadId}
+          node={node}
+          availableModels={availableModels}
+          preferredModel={preferredModel}
+          online={online}
+        />
 
         {node.sources.length > 0 ? (
           <section className="node-inspector-section">

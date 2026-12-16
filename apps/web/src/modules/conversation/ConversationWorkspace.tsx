@@ -304,6 +304,7 @@ export function ConversationWorkspace({ detail, refetch }: ConversationWorkspace
             threadId={threadId}
             node={inspectorNode}
             availableModels={availableModels}
+            preferredModel={preferredModel}
             generating={generating}
             online={online}
             onClose={() => setInspectorNodeId(null)}

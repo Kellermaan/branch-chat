@@ -72,6 +72,7 @@ function renderInspector(
     threadId,
     node: node(nodeOverrides),
     availableModels: [model],
+    preferredModel: { id: model.modelId, source: 'system' },
     generating: false,
     online: true,
     onClose: vi.fn(),
@@ -260,5 +261,37 @@ describe('NodeInspector', () => {
     expect(await screen.findByText(/该节点已在其他设备更新，请刷新后重试。/)).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: /刷新会话/ }));
     expect(props.onRefresh).toHaveBeenCalledTimes(1);
+  });
+
+  it('mounts export actions for completed nodes and disables them while generating', async () => {
+    const fetchMock = vi.fn(async () =>
+      jsonResponse({
+        preview: {
+          nodeId: node().id,
+          scope: 'context',
+          nodeCount: 1,
+          model: node().modelSnapshot,
+          estimatedInputTokens: 100,
+          availableInputTokens: 119808,
+          budgetRatio: 0.001,
+          budgetStatus: 'normal',
+          budgetMessage: '预算充足。',
+          maxCostEstimate: 0.01
+        }
+      })
+    );
+    vi.stubGlobal('fetch', fetchMock);
+    renderInspector();
+
+    expect(screen.getByRole('heading', { name: '导出与总结' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /导出当前上下文/ })).toBeEnabled();
+    await userEvent.click(screen.getByRole('button', { name: /生成模型总结/ }));
+    expect(await screen.findByText('预算充足。')).toBeInTheDocument();
+    expect(screen.getByLabelText('总结使用模型')).toHaveValue(`system:${model.modelId}`);
+
+    cleanup();
+    renderInspector({ status: 'generating', answer: '', completedAt: null });
+    expect(screen.getByText(/当前节点尚未完成/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /导出当前上下文/ })).toBeDisabled();
   });
 });
