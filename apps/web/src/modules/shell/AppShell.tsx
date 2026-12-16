@@ -12,7 +12,8 @@ import {
   UnverifiedPage,
   VerifyEmailPage
 } from '../auth/AuthPages';
-import { ThreadContentPlaceholder, ThreadWorkspacePage } from '../threads/ThreadWorkspacePage';
+import { ConversationWorkspaceRoute } from '../conversation/ConversationWorkspace';
+import { ThreadWorkspacePage } from '../threads/ThreadWorkspacePage';
 import { WorkspaceIndex, WorkspaceShell } from '../threads/WorkspaceShell';
 import './shell.css';
 
@@ -152,7 +153,7 @@ export function AppRoutes() {
           <Route index element={<WorkspaceIndex />} />
           <Route path="settings" element={<WorkspaceSettingsPlaceholder />} />
           <Route path=":threadId" element={<ThreadWorkspacePage />}>
-            <Route index element={<ThreadContentPlaceholder />} />
+            <Route index element={<ConversationWorkspaceRoute />} />
           </Route>
           <Route path="*" element={<Navigate to="/workspace" replace />} />
         </Route>

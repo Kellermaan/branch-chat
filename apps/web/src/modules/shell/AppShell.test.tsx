@@ -1,7 +1,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ThreadSummary, UserSummary } from '@branch-chat/shared';
 import { AuthProvider } from '../auth/AuthProvider';
 import { AppRoutes } from './AppShell';
@@ -54,6 +54,12 @@ function renderRoutes(path: string, user: UserSummary | null) {
       if (String(input) === `/api/threads/${workspaceThread.id}`) {
         return jsonResponse({ thread: workspaceThread, nodes: [] });
       }
+      if (String(input) === '/api/models/available') {
+        return jsonResponse({ models: [] });
+      }
+      if (String(input) === '/api/models/settings') {
+        return jsonResponse({ settings: { defaultModel: null, lastModel: null } });
+      }
       return jsonResponse({}, 404);
     })
   );
@@ -69,6 +75,16 @@ function renderRoutes(path: string, user: UserSummary | null) {
     </QueryClientProvider>
   );
 }
+
+class ResizeObserverMock {
+  observe() {}
+  unobserve() {}
+  disconnect() {}
+}
+
+beforeEach(() => {
+  vi.stubGlobal('ResizeObserver', ResizeObserverMock);
+});
 
 afterEach(() => {
   cleanup();
