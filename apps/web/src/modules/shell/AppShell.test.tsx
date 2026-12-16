@@ -60,6 +60,22 @@ function renderRoutes(path: string, user: UserSummary | null) {
       if (String(input) === '/api/models/settings') {
         return jsonResponse({ settings: { defaultModel: null, lastModel: null } });
       }
+      if (String(input) === '/api/models/personal') {
+        return jsonResponse({ models: [] });
+      }
+      if (String(input) === '/api/account/overview') {
+        return jsonResponse({
+          overview: {
+            threadCount: 0,
+            nodeCount: 0,
+            mergeNodeCount: 0,
+            activeGenerationCount: 0,
+            personalModelCount: 0,
+            totalTokens: 0,
+            estimatedCost: 0
+          }
+        });
+      }
       return jsonResponse({}, 404);
     })
   );
@@ -103,6 +119,13 @@ describe('application shell routes', () => {
     renderRoutes('/workspace', verifiedUser);
 
     expect(await screen.findByRole('heading', { name: 'Workspace thread' })).toBeInTheDocument();
+  });
+
+  it('mounts account settings inside the workspace shell', async () => {
+    renderRoutes('/workspace/settings', verifiedUser);
+
+    expect(await screen.findByRole('heading', { name: '账号设置' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: '账号与安全' })).toBeInTheDocument();
   });
 
   it('redirects unverified accounts to the verification gate', async () => {

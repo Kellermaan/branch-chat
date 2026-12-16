@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
-import { LoaderCircle, Settings, ShieldCheck, WifiOff } from 'lucide-react';
+import { LoaderCircle, ShieldCheck, WifiOff } from 'lucide-react';
 import type { UserSummary } from '@branch-chat/shared';
 import { useOnlineStatus } from '../../lib/hooks';
 import { useAuth } from '../auth/AuthProvider';
@@ -13,6 +13,7 @@ import {
   VerifyEmailPage
 } from '../auth/AuthPages';
 import { ConversationWorkspaceRoute } from '../conversation/ConversationWorkspace';
+import { SettingsPage } from '../settings/SettingsPage';
 import { ThreadWorkspacePage } from '../threads/ThreadWorkspacePage';
 import { WorkspaceIndex, WorkspaceShell } from '../threads/WorkspaceShell';
 import './shell.css';
@@ -106,18 +107,6 @@ function OfflineBanner() {
   );
 }
 
-function WorkspaceSettingsPlaceholder() {
-  return (
-    <main className="shell-inline-placeholder">
-      <div className="shell-placeholder-mark" aria-hidden="true">
-        <Settings size={24} />
-      </div>
-      <h1>账号设置</h1>
-      <p>正在接入账号安全、个人模型与数据管理。</p>
-    </main>
-  );
-}
-
 function AdminPlaceholder() {
   return (
     <main className="shell-placeholder">
@@ -151,7 +140,7 @@ export function AppRoutes() {
           }
         >
           <Route index element={<WorkspaceIndex />} />
-          <Route path="settings" element={<WorkspaceSettingsPlaceholder />} />
+          <Route path="settings" element={<SettingsPage />} />
           <Route path=":threadId" element={<ThreadWorkspacePage />}>
             <Route index element={<ConversationWorkspaceRoute />} />
           </Route>
