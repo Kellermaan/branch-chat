@@ -1,0 +1,65 @@
+import cookieParser from 'cookie-parser';
+import express, { type ErrorRequestHandler, type Express } from 'express';
+import type { AppDatabase } from '../persistence/db.js';
+import type { AppConfig } from '../infra/config.js';
+import type { EmailSender } from '../infra/email.js';
+import type { Clock } from '../infra/clock.js';
+import { systemClock } from '../infra/clock.js';
+import { RateLimiter } from '../infra/rate-limit.js';
+import { toErrorPayload } from '../infra/errors.js';
+import type { AuthService } from '../auth/service.js';
+import { createAuthRouter } from './routes/auth.js';
+import { notFoundHandler, sameOriginGuard, securityHeaders } from './http.js';
+
+export interface AppDependencies {
+  db: AppDatabase;
+  config: AppConfig;
+  auth: AuthService;
+  emailSender: EmailSender;
+  clock?: Clock;
+  rateLimiter?: RateLimiter;
+}
+
+export function createApp(deps: AppDependencies): Express {
+  const app = express();
+  const clock = deps.clock ?? systemClock;
+  const limiter = deps.rateLimiter ?? new RateLimiter();
+
+  app.disable('x-powered-by');
+  if (deps.config.isProduction) {
+    app.set('trust proxy', 1);
+  }
+
+  app.use(securityHeaders(deps.config));
+  app.use((_req, res, next) => {
+    res.setHeader('Cache-Control', 'no-store');
+    next();
+  });
+  app.use(cookieParser());
+  app.use(express.json({ limit: '5mb' }));
+  app.use(sameOriginGuard(deps.config));
+
+  app.get('/api/health', (_req, res) => {
+    res.json({ status: 'ok', time: clock.now() });
+  });
+
+  app.use('/api/auth', createAuthRouter({ auth: deps.auth, config: deps.config, limiter }));
+
+  app.use('/api', notFoundHandler);
+
+  const errorHandler: ErrorRequestHandler = (error, req, res, _next) => {
+    if (error instanceof SyntaxError && 'body' in error) {
+      res.status(400).json({ error: { code: 'INVALID_JSON', message: '请求体不是有效的 JSON。' } });
+      return;
+    }
+    const payload = toErrorPayload(error);
+    if (payload.status >= 500) {
+      const errorName = error instanceof Error ? error.name : 'UnknownError';
+      console.error(`[api] ${req.method} ${req.path} failed with ${errorName}`);
+    }
+    res.status(payload.status).json(payload.body);
+  };
+  app.use(errorHandler);
+
+  return app;
+}
