@@ -10,6 +10,7 @@ import { toErrorPayload } from '../infra/errors.js';
 import type { AuthService } from '../auth/service.js';
 import type { ContextService } from '../context/service.js';
 import type { ConversationService } from '../conversation/service.js';
+import type { AccountBackupService } from '../export/backup.js';
 import type { ExportService } from '../export/service.js';
 import type { GenerationJobManager } from '../jobs/service.js';
 import type { MergeService } from '../merge/service.js';
@@ -17,6 +18,7 @@ import type { ModelCatalogService } from '../model-catalog/service.js';
 import type { ModelConfigService } from '../model-config/service.js';
 import type { ThreadService } from '../threads/service.js';
 import { createAuthRouter } from './routes/auth.js';
+import { createBackupRouter } from './routes/backup.js';
 import { createAdminModelsRouter } from './routes/admin-models.js';
 import { createContextRouter } from './routes/context.js';
 import { createConversationRouter } from './routes/conversation.js';
@@ -39,6 +41,7 @@ export interface AppDependencies {
   merge?: MergeService;
   jobs?: GenerationJobManager;
   exportService?: ExportService;
+  backup?: AccountBackupService;
   emailSender: EmailSender;
   clock?: Clock;
   rateLimiter?: RateLimiter;
@@ -107,6 +110,17 @@ export function createApp(deps: AppDependencies): Express {
     app.use(
       '/api/threads',
       createExportRouter({ auth: deps.auth, exportService: deps.exportService, limiter })
+    );
+  }
+  if (deps.backup) {
+    app.use(
+      '/api/account/backup',
+      createBackupRouter({
+        auth: deps.auth,
+        backup: deps.backup,
+        limiter,
+        jobs: deps.jobs
+      })
     );
   }
 
