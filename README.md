@@ -5,11 +5,94 @@
 ## 项目状态
 
 - 产品需求：已完成，当前版本为 [PRD v0.6.0](./PRD.md)
-- 工程实现：尚未开始
-- 当前阶段：建立项目入口与研发基线
-- 技术栈与部署方案：将在工程阶段通过 ADR 确定，本文件不预先锁定
+- 工程实现：P0 功能、自动化测试、生产构建和云端单节点部署基线已落地
+- 架构决策：[ADR-0001](./docs/adr/0001-architecture.md)
+- 架构说明：[docs/architecture.md](./docs/architecture.md)
+- 工程规范：[AGENTS.md](./AGENTS.md)
 
-当前仓库只包含产品需求和工程规范，尚无应用代码。安装、启动、测试和部署命令会在工程基线建立后补充到本文件。
+## 技术栈
+
+- pnpm workspace + TypeScript 5.9
+- Web：React 19、Vite 8、React Router 6、TanStack Query 5、React Flow 13、React Markdown、Lucide
+- Server：Node.js 22、Express 5、SQLite（better-sqlite3）、Zod、Nodemailer
+- 测试：Vitest、Testing Library、Supertest
+
+## 本地开发
+
+### 环境要求
+
+- Node.js 22 或更高版本
+- pnpm 11.25（可通过 `corepack enable` 启用）
+- 安装 `better-sqlite3` 所需的本地编译工具链（没有预编译二进制时）
+
+### 启动
+
+```bash
+pnpm install
+cp .env.example apps/server/.env
+openssl rand -base64 32
+```
+
+将生成的随机值填入 `apps/server/.env` 的 `APP_ENCRYPTION_KEY`，并设置强密码的 `ADMIN_EMAIL` 与 `ADMIN_PASSWORD`。开发环境默认使用 `EMAIL_DELIVERY_MODE=console` 和 `ALLOW_DEV_EMAIL_PREVIEW=true`，注册或重置密码页面会直接展示开发验证链接。
+
+```bash
+pnpm dev
+```
+
+- Web：<http://localhost:5173>
+- API：<http://localhost:3001>
+- 健康检查：<http://localhost:3001/api/health>
+- 默认 SQLite 文件：`apps/server/data/branch-chat.sqlite`（由 `DATABASE_PATH` 控制）
+
+## 验证命令
+
+```bash
+pnpm validate
+```
+
+`pnpm validate` 会依次运行 TypeScript 类型检查、ESLint、提交信息校验脚本测试、服务端测试、Web 测试和生产构建。也可以单独运行：
+
+```bash
+pnpm typecheck
+pnpm lint
+pnpm test:server
+pnpm test:web
+pnpm test:scripts
+pnpm build
+```
+
+## 云端部署
+
+P0 采用单 Node 进程部署：生产模式下 Express 同时提供 `/api/*` 和构建后的 Web 静态资源，SQLite 数据文件放在持久化卷上。P0 不支持多实例水平扩展；多实例需要后续的 PostgreSQL 适配器和共享任务协调机制。
+
+```bash
+pnpm install --frozen-lockfile
+pnpm build
+NODE_ENV=production pnpm start
+```
+
+生产环境至少需要配置以下变量，具体模板见 [.env.example](./.env.example)：
+
+| 变量 | 生产要求 |
+|---|---|
+| `NODE_ENV` | 必须为 `production` |
+| `PORT` | 服务监听端口，默认 `3001` |
+| `DATABASE_PATH` | 指向持久化卷，例如 `/data/branch-chat.sqlite` |
+| `APP_ORIGIN` | 对外 HTTPS 源站，例如 `https://chat.example.com` |
+| `SESSION_COOKIE_SECURE` | `true` |
+| `SESSION_TTL_DAYS` | 登录会话有效期，默认 `30` |
+| `APP_ENCRYPTION_KEY` | 32 字节 base64 或 64 位十六进制密钥，必须稳定保存 |
+| `ADMIN_EMAIL` / `ADMIN_PASSWORD` | 部署初始化管理员账号和强密码，放入密钥管理服务 |
+| `EMAIL_DELIVERY_MODE` | `smtp` |
+| `SMTP_HOST` 等 | 可用的 SMTP 投递配置与 `EMAIL_FROM` |
+
+部署注意事项：
+
+- 使用反向代理终止 TLS，并将 `X-Forwarded-*` 头转发给应用；生产模式已开启 `trust proxy`。
+- `APP_ENCRYPTION_KEY` 变化会导致已保存的模型密钥无法解密，轮换前需要重新录入相关模型密钥。
+- `ALLOW_DEV_EMAIL_PREVIEW` 和 `ALLOW_PRIVATE_MODEL_URLS` 在生产环境会被强制关闭。
+- 通过 `/api/health` 做存活检查，并定期备份持久化卷。
+- 进程重启时，尚未完成的生成任务会标记为“已中断”，已生成的部分内容会保留，用户可在原节点重试。
 
 ## 产品定位
 
@@ -33,7 +116,7 @@ Branch Chat 是可云端部署的多账号 Web 应用。每个账号拥有独立
 | 显式合并 | 至少 2 个来源、来源数量不设上限、来源排序、共同上下文预览、嵌套合并 |
 | 上下文与预算 | 发送前预览、兄弟分支排除、token 预算、70% 和 90% 提醒、超预算阻止 |
 | 模型选择 | 系统模型、管理员按用户授权模型、用户自有模型；每个节点独立选择模型并记录实际模型 |
-| 管理员后台 | 配置模型、设置系统模型、向指定用户授权、启停模型、撤销授权、密钥替换 |
+| 管理员后台 | 模型配置、系统模型设置、按用户授权、启停模型、撤销授权、密钥替换和操作审计 |
 | 导出与备份 | 当前上下文 Markdown、子树 Markdown、模型总结、账号 JSON 备份与恢复 |
 | 安全与隐私 | 账号数据隔离、管理员最小权限、模型密钥服务端加密、日志和导出脱敏 |
 
@@ -46,38 +129,23 @@ Branch Chat 是可云端部署的多账号 Web 应用。每个账号拥有独立
 - 系统模型和管理员授权模型使用服务端管理的凭据；用户自有模型使用用户自己的密钥。
 - 管理员后台不得展示用户会话正文或用户自有模型密钥。
 - 上下文预算超过所选模型可用输入上限时阻止提交；其余节点管理选择不做额外产品限制。
-- P0 不支持离线编辑，网络不可用时阻止产生服务端写入。
+- P0 不支持离线编辑。网络不可用时阻止产生服务端写入，并保留当前页面草稿；页面重新聚焦、刷新或恢复连接后会读取服务端最新数据。
 
 ## 文档导航
 
 - [PRD.md](./PRD.md)：产品目标、范围、交互、规则、边界和验收标准
 - [AGENTS.md](./AGENTS.md)：工程协作、提交粒度、commit log、测试、安全和 Definition of Done
-
-后续工程阶段将补充架构说明、ADR、接口契约和部署文档。
-
-## 研发推进顺序
-
-按产品依赖逐步实现，不一次性铺开所有模块：
-
-1. 建立工程基线：确定技术栈、目录边界、开发与测试命令、部署方式、数据库和任务模型。
-2. S1 账号、模型与单链：账号体系、个人工作区、三类模型来源、管理员授权、首问、继续提问和分叉。
-3. S2 显式合并：多选、来源排序、共同上下文预览、独立选择合并模型和嵌套合并。
-4. S3 上下文与沉淀：预算、Markdown 导出、子树导出、模型总结、账号备份与恢复。
-5. S4 云端可靠性与完整性：大纲、跨设备同步、并发冲突、服务端生成、安全边界和隐私说明。
-
-实际开发遵循 [AGENTS.md](./AGENTS.md)：最小修改、一个 commit 只覆盖一个模块和一个逻辑目的、必须写详细 commit log、行为变化必须有测试、不自动提交或改写历史。
+- [docs/architecture.md](./docs/architecture.md)：运行时拓扑、数据库、上下文模型、生成流程、安全边界和部署
+- [docs/adr/0001-architecture.md](./docs/adr/0001-architecture.md)：云端多账号架构决策和模块目录映射
+- [.env.example](./.env.example)：开发和生产环境变量示例
 
 ## P0 暂不包含
 
 - 团队空间、多人实时协作、评论和共享只读链接
+- 实时推送、离线编辑、OAuth/SSO、除模型配置与授权外的运营管理后台和详细审计日志
 - Agent 自主执行、工具调用、联网搜索、知识库和 RAG
 - 富文本编辑、手动拖拽节点排版、移动端和平板专门适配
 - 编辑已完成问答或原地重新生成已完成回答
 - 跨会话引用、跨会话合并、自动分支推荐和双链对比
 - 自动模型路由、模型额度与计费系统
-- 除模型配置与用户授权外的运营管理后台、详细审计日志和第三方行为分析
-- 离线编辑和断网期间的新增对话
-
-## 当前限制
-
-本仓库目前处于研发启动阶段。产品规则以 PRD 为准，工程执行以 AGENTS.md 为准；在工程基线建立前，不添加未经确认的框架、目录结构或部署配置。
+- 第三方广告或产品行为分析
