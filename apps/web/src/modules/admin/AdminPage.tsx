@@ -2,6 +2,7 @@ import { ShieldCheck } from 'lucide-react';
 import { useOnlineStatus } from '../../lib/hooks';
 import { useAuth } from '../auth/AuthProvider';
 import { AccountMenu } from '../threads/AccountMenu';
+import { AdminAuditLog } from './AdminAuditLog';
 import { AdminModelCatalog } from './AdminModelCatalog';
 import './admin.css';
 import './admin-page.css';
@@ -30,6 +31,7 @@ export function AdminPage({ onlineOverride }: { onlineOverride?: boolean }) {
       <main className="admin-scroll">
         <div className="admin-content">
           <AdminModelCatalog online={online} />
+          <AdminAuditLog online={online} />
         </div>
       </main>
     </div>

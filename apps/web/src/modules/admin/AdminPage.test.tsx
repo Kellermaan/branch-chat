@@ -77,6 +77,9 @@ function renderAdmin(options: {
     if (url === '/api/admin/models') {
       return options.modelsResponse ? options.modelsResponse() : jsonResponse({ models: options.models ?? [systemModel, grantedModel] });
     }
+    if (url === '/api/admin/audit-logs?limit=100') {
+      return jsonResponse({ logs: [] });
+    }
     if (url === '/api/auth/logout') {
       return new Response(null, { status: 204 });
     }

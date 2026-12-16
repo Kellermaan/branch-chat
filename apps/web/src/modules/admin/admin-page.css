@@ -415,6 +415,58 @@
   background: #fff3f2;
 }
 
+.admin-audit-list {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  border: 1px solid #dbe4e6;
+  border-radius: 7px;
+  background: #ffffff;
+  list-style: none;
+  overflow: hidden;
+}
+
+.admin-audit-row {
+  padding: 12px 14px;
+  border-bottom: 1px solid #e4ebec;
+}
+
+.admin-audit-row:last-child {
+  border-bottom: 0;
+}
+
+.admin-audit-main {
+  min-width: 0;
+  display: grid;
+  gap: 5px;
+}
+
+.admin-audit-title {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.admin-audit-title strong {
+  color: #26383d;
+  font-size: 13px;
+}
+
+.admin-audit-title span,
+.admin-audit-meta {
+  color: #607176;
+  font-size: 12px;
+}
+
+.admin-audit-meta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  overflow-wrap: anywhere;
+}
+
 @media (max-width: 720px) {
   .admin-scroll {
     padding: 16px 12px 36px;
