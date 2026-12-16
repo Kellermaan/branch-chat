@@ -52,6 +52,17 @@ Refs: PRD FR-4, AC-12
     assert.deepEqual(validateCommitMessage(message), []);
   });
 
+  it('rejects non-English characters in commit messages', () => {
+    const message = validMessage.replace(
+      '- Add the route, request validation, and cross-account tests.',
+      '- Add the route and tests.'
+    );
+    assert.match(
+      validateCommitMessage(`${message}\nChinese: 测试`).join('\n'),
+      /English ASCII characters only/
+    );
+  });
+
   it('requires a scope and a supported type', () => {
     const noScope = `feat: add thread route
 

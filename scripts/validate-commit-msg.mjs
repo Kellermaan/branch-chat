@@ -39,6 +39,19 @@ function parseSections(lines) {
   return sections;
 }
 
+function hasNonAscii(message) {
+  for (const char of message) {
+    const code = char.codePointAt(0);
+    if (code === 9 || code === 10) {
+      continue;
+    }
+    if (code < 32 || code > 126) {
+      return true;
+    }
+  }
+  return false;
+}
+
 export function validateCommitMessage(rawMessage) {
   const message = rawMessage.replace(/\r\n/g, '\n').trim();
   const lines = message.split('\n');
@@ -47,6 +60,10 @@ export function validateCommitMessage(rawMessage) {
 
   if (subject.startsWith('Merge ')) {
     return [];
+  }
+
+  if (hasNonAscii(message)) {
+    errors.push('Commit message must use English ASCII characters only.');
   }
 
   if (lines.length < 2 || lines[1] !== '') {
