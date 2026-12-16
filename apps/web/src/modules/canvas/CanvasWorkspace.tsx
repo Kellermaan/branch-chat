@@ -1,0 +1,404 @@
+import { useEffect, useMemo, useRef, type ReactNode } from 'react';
+import {
+  Background,
+  BackgroundVariant,
+  MarkerType,
+  ReactFlow,
+  ReactFlowProvider,
+  SelectionMode,
+  useNodesInitialized,
+  useReactFlow,
+  type Edge,
+  type NodeChangeset,
+  type NodeTypes
+} from '@xyflow/react';
+import { GitMerge, ListTree, LocateFixed, Maximize2, X, ZoomIn, ZoomOut } from 'lucide-react';
+import type { NodeView } from '@branch-chat/shared';
+import { BranchNode, type BranchFlowNode } from './BranchNode';
+import {
+  buildGraphEdges,
+  CANVAS_NODE_HEIGHT,
+  CANVAS_NODE_WIDTH,
+  highlightedNodeIds,
+  layoutGraph,
+  selectionHasNewMerge,
+  type GraphPosition
+} from './graph-model';
+import '@xyflow/react/dist/style.css';
+import './canvas.css';
+
+const nodeTypes: NodeTypes = {
+  branchNode: BranchNode
+};
+
+export interface CanvasFocusRequest {
+  nodeId: string;
+  nonce: number;
+}
+
+export interface CanvasWorkspaceProps {
+  nodes: NodeView[];
+  selectedIds: string[];
+  generating: boolean;
+  onSelectionChange: (nodeIds: string[]) => void;
+  onOpenInspector: (nodeId: string) => void;
+  onContinueSelected: (nodeId: string) => void;
+  onOpenMerge: () => void;
+  onClearSelection: () => void;
+  onSwitchToOutline: () => void;
+  focusRequest?: CanvasFocusRequest | null;
+  emptyState?: ReactNode;
+  shortcutsEnabled?: boolean;
+}
+
+function isEditableTarget(target: EventTarget | null): boolean {
+  if (!(target instanceof HTMLElement)) {
+    return false;
+  }
+  return Boolean(target.closest('input, textarea, select, button, a, [contenteditable="true"]'));
+}
+
+function sameIds(left: string[], right: string[]): boolean {
+  return left.length === right.length && left.every((id, index) => id === right[index]);
+}
+
+function FlowViewportController({
+  nodes,
+  focusRequest
+}: {
+  nodes: NodeView[];
+  focusRequest: CanvasFocusRequest | null;
+}) {
+  const flow = useReactFlow<BranchFlowNode>();
+  const initialized = useNodesInitialized();
+  const previousCountRef = useRef(nodes.length);
+  const pendingFitRef = useRef(false);
+  const lastFocusNonceRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    if (nodes.length > 0 && previousCountRef.current === 0) {
+      pendingFitRef.current = true;
+    }
+    previousCountRef.current = nodes.length;
+  }, [nodes.length]);
+
+  useEffect(() => {
+    if (!initialized || !pendingFitRef.current) {
+      return;
+    }
+    pendingFitRef.current = false;
+    void flow.fitView({ padding: 0.18, maxZoom: 1, duration: 200 });
+  }, [flow, initialized, nodes.length]);
+
+  useEffect(() => {
+    if (!initialized || !focusRequest || lastFocusNonceRef.current === focusRequest.nonce) {
+      return;
+    }
+    const node = flow.getNode(focusRequest.nodeId);
+    if (!node) {
+      return;
+    }
+    lastFocusNonceRef.current = focusRequest.nonce;
+    void flow.setCenter(
+      node.position.x + CANVAS_NODE_WIDTH / 2,
+      node.position.y + CANVAS_NODE_HEIGHT / 2,
+      { zoom: 1, duration: 220 }
+    );
+  }, [flow, focusRequest, initialized]);
+
+  return null;
+}
+
+function CanvasControls({ hasSelection }: { hasSelection: boolean }) {
+  const flow = useReactFlow<BranchFlowNode>();
+  return (
+    <div className="canvas-controls" role="toolbar" aria-label="画布缩放与定位">
+      <button type="button" title="放大" aria-label="放大画布" onClick={() => void flow.zoomIn({ duration: 140 })}>
+        <ZoomIn size={16} aria-hidden="true" />
+      </button>
+      <button type="button" title="缩小" aria-label="缩小画布" onClick={() => void flow.zoomOut({ duration: 140 })}>
+        <ZoomOut size={16} aria-hidden="true" />
+      </button>
+      <button
+        type="button"
+        title="适配视图"
+        aria-label="适配画布视图"
+        onClick={() => void flow.fitView({ padding: 0.18, maxZoom: 1, duration: 200 })}
+      >
+        <Maximize2 size={16} aria-hidden="true" />
+      </button>
+      <button
+        type="button"
+        title="定位选中节点"
+        aria-label="定位选中的节点"
+        disabled={!hasSelection}
+        onClick={() => {
+          const selected = flow.getNodes().find((node) => node.selected);
+          if (!selected) {
+            return;
+          }
+          void flow.setCenter(
+            selected.position.x + CANVAS_NODE_WIDTH / 2,
+            selected.position.y + CANVAS_NODE_HEIGHT / 2,
+            { zoom: 1, duration: 200 }
+          );
+        }}
+      >
+        <LocateFixed size={16} aria-hidden="true" />
+      </button>
+    </div>
+  );
+}
+
+function SelectionActionBar({
+  selectedCount,
+  validSourceCount,
+  generating,
+  onMerge,
+  onClear
+}: {
+  selectedCount: number;
+  validSourceCount: number;
+  generating: boolean;
+  onMerge: () => void;
+  onClear: () => void;
+}) {
+  const blockedReason = generating
+    ? '当前会话正在生成，请等待完成或停止后再合并。'
+    : validSourceCount < 2
+      ? '至少需要 2 个已完成节点作为合并来源。'
+      : null;
+  return (
+    <div className="canvas-selection-bar" role="status" aria-live="polite">
+      <span className="canvas-selection-count">已选 {selectedCount} 个节点</span>
+      <span className="canvas-selection-valid">有效来源 {validSourceCount} 个</span>
+      {blockedReason ? <span className="canvas-selection-note">{blockedReason}</span> : null}
+      <button
+        type="button"
+        className="canvas-selection-merge"
+        onClick={onMerge}
+        disabled={Boolean(blockedReason)}
+        title={blockedReason ?? '打开合并面板'}
+      >
+        <GitMerge size={15} aria-hidden="true" /> 合并提问
+      </button>
+      <button type="button" className="canvas-selection-clear" onClick={onClear}>
+        <X size={15} aria-hidden="true" /> 清空选择
+      </button>
+    </div>
+  );
+}
+
+function CanvasInner({
+  nodes,
+  selectedIds,
+  generating,
+  onSelectionChange,
+  onOpenInspector,
+  onContinueSelected,
+  onOpenMerge,
+  onClearSelection,
+  onSwitchToOutline,
+  focusRequest = null,
+  emptyState,
+  shortcutsEnabled = true
+}: CanvasWorkspaceProps) {
+  const previousPositionsRef = useRef<Map<string, GraphPosition>>(new Map());
+  const previousMergeIdsRef = useRef<Set<string>>(new Set());
+  const previousNodes = previousPositionsRef.current;
+  const previousMergeIds = previousMergeIdsRef.current;
+  const hasNewMerge = selectionHasNewMerge(nodes, previousMergeIds);
+  const layout = useMemo(
+    () => layoutGraph(nodes, hasNewMerge ? undefined : previousNodes),
+    [hasNewMerge, nodes, previousNodes]
+  );
+
+  useEffect(() => {
+    previousPositionsRef.current = layout.positions;
+    previousMergeIdsRef.current = new Set(nodes.filter((node) => node.kind === 'merge').map((node) => node.id));
+  }, [layout.positions, nodes]);
+
+  const nodeMap = useMemo(() => new Map(nodes.map((node) => [node.id, node])), [nodes]);
+  const highlighted = useMemo(() => highlightedNodeIds(nodes, selectedIds), [nodes, selectedIds]);
+  const selectedSet = useMemo(() => new Set(selectedIds), [selectedIds]);
+  const validSourceCount = selectedIds.filter((id) => nodeMap.get(id)?.status === 'completed').length;
+
+  const flowNodes = useMemo<BranchFlowNode[]>(
+    () =>
+      nodes.map((node) => {
+        const position = layout.positions.get(node.id) ?? { x: 0, y: 0 };
+        const selected = selectedSet.has(node.id);
+        const visualState = selected
+          ? 'selected'
+          : highlighted.has(node.id)
+            ? 'ancestor'
+            : selectedIds.length > 0
+              ? 'dimmed'
+              : 'normal';
+        const selectionIndex = selectedIds.length > 1 && selected ? selectedIds.indexOf(node.id) + 1 : null;
+        return {
+          id: node.id,
+          type: 'branchNode',
+          position,
+          data: {
+            node,
+            visualState,
+            selectionIndex,
+            hasIncoming: Boolean(node.parentId || node.sources.length > 0)
+          },
+          style: { width: CANVAS_NODE_WIDTH, height: CANVAS_NODE_HEIGHT },
+          draggable: false,
+          selectable: true,
+          connectable: false,
+          selected,
+          zIndex: selected ? 2 : 1,
+          ariaLabel: `${node.kind === 'merge' ? '合并节点' : '对话节点'}：${node.title}，${node.status}`
+        };
+      }),
+    [highlighted, layout.positions, nodes, selectedIds, selectedSet]
+  );
+
+  const flowEdges = useMemo<Edge[]>(
+    () =>
+      buildGraphEdges(nodes).map((edge) => {
+        const active = selectedIds.length > 0 && highlighted.has(edge.source) && highlighted.has(edge.target);
+        const dimmed = selectedIds.length > 0 && !active;
+        const color = active ? '#0f766e' : '#8ca0a5';
+        return {
+          id: edge.id,
+          source: edge.source,
+          target: edge.target,
+          type: 'smoothstep',
+          animated: nodeMap.get(edge.target)?.status === 'generating',
+          className: `canvas-edge ${active ? 'canvas-edge-active' : ''} ${dimmed ? 'canvas-edge-dimmed' : ''}`,
+          style: {
+            stroke: color,
+            strokeWidth: active ? 2.2 : 1.4,
+            opacity: dimmed ? 0.3 : 1
+          },
+          markerEnd: {
+            type: MarkerType.ArrowClosed,
+            width: 16,
+            height: 16,
+            color
+          }
+        };
+      }),
+    [highlighted, nodeMap, nodes, selectedIds.length]
+  );
+
+  useEffect(() => {
+    if (!shortcutsEnabled) {
+      return;
+    }
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.defaultPrevented || event.key !== 'Enter') {
+        return;
+      }
+      if (event.metaKey || event.ctrlKey || event.altKey || event.shiftKey || isEditableTarget(event.target)) {
+        return;
+      }
+      if (selectedIds.length !== 1) {
+        return;
+      }
+      const node = nodeMap.get(selectedIds[0]);
+      if (!node || node.status !== 'completed') {
+        return;
+      }
+      event.preventDefault();
+      onContinueSelected(node.id);
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [nodeMap, onContinueSelected, selectedIds, shortcutsEnabled]);
+
+  function handleNodesChange(changes: NodeChangeset<BranchFlowNode>) {
+    let next = [...selectedIds];
+    let changed = false;
+    for (const change of changes) {
+      if (change.type !== 'select') {
+        continue;
+      }
+      if (change.selected && !next.includes(change.id)) {
+        next.push(change.id);
+        changed = true;
+      } else if (!change.selected && next.includes(change.id)) {
+        next = next.filter((id) => id !== change.id);
+        changed = true;
+      }
+    }
+    if (changed && !sameIds(next, selectedIds)) {
+      onSelectionChange(next);
+    }
+  }
+
+  return (
+    <div className="canvas-workspace" aria-label="对话画布">
+      <div className="canvas-flow-wrap">
+        <ReactFlow<BranchFlowNode>
+          nodes={flowNodes}
+          edges={flowEdges}
+          nodeTypes={nodeTypes}
+          onNodeDoubleClick={(_event, node) => {
+            onSelectionChange([node.id]);
+            onOpenInspector(node.id);
+          }}
+          onNodesChange={handleNodesChange}
+          onPaneClick={() => onSelectionChange([])}
+          nodesDraggable={false}
+          nodesConnectable={false}
+          edgesReconnectable={false}
+          edgesFocusable={false}
+          deleteKeyCode={null}
+          multiSelectionKeyCode={['Meta', 'Control']}
+          selectionKeyCode="Shift"
+          selectionMode={SelectionMode.Partial}
+          panOnDrag
+          zoomOnDoubleClick={false}
+          minZoom={0.05}
+          maxZoom={1.8}
+          fitView
+          fitViewOptions={{ padding: 0.18, maxZoom: 1 }}
+          onlyRenderVisibleElements={nodes.length > 150}
+        >
+          <Background variant={BackgroundVariant.Dots} gap={20} size={1.2} color="#c7d4d7" />
+          <FlowViewportController nodes={nodes} focusRequest={focusRequest} />
+        </ReactFlow>
+      </div>
+
+      <div className="canvas-top-overlays">
+        {nodes.length >= 50 ? (
+          <div className="canvas-outline-hint" role="status">
+            <ListTree size={15} aria-hidden="true" />
+            <span>节点较多（{nodes.length} 个），建议使用大纲浏览。</span>
+            <button type="button" onClick={onSwitchToOutline}>打开大纲</button>
+          </div>
+        ) : null}
+        {selectedIds.length > 1 ? (
+          <SelectionActionBar
+            selectedCount={selectedIds.length}
+            validSourceCount={validSourceCount}
+            generating={generating}
+            onMerge={onOpenMerge}
+            onClear={onClearSelection}
+          />
+        ) : null}
+      </div>
+
+      <CanvasControls hasSelection={selectedIds.length > 0} />
+      {nodes.length === 0 ? (
+        <div className="canvas-empty-state">
+          {emptyState ?? <p>这是空会话。输入第一条问题后，画布会创建根节点。</p>}
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+export function CanvasWorkspace(props: CanvasWorkspaceProps) {
+  return (
+    <ReactFlowProvider>
+      <CanvasInner {...props} />
+    </ReactFlowProvider>
+  );
+}

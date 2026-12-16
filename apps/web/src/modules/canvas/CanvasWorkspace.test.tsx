@@ -1,0 +1,160 @@
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { NodeView } from '@branch-chat/shared';
+import { CanvasWorkspace, type CanvasWorkspaceProps } from './CanvasWorkspace';
+
+const modelSnapshot = {
+  modelId: '00000000-0000-4000-8000-000000000001',
+  source: 'system' as const,
+  name: 'System Pro',
+  providerModel: 'system-pro',
+  contextWindow: 128000,
+  maxOutput: 8192,
+  inputPricePer1M: null,
+  outputPricePer1M: null
+};
+
+function node(id: string, overrides: Partial<NodeView> = {}): NodeView {
+  return {
+    id,
+    threadId: '00000000-0000-4000-8000-000000000101',
+    parentId: null,
+    kind: 'message',
+    title: id,
+    question: `Question ${id}`,
+    answer: `Answer ${id}`,
+    status: 'completed',
+    modelSnapshot,
+    promptTokens: null,
+    completionTokens: null,
+    tokensEstimated: false,
+    costEstimate: null,
+    errorMessage: null,
+    version: 1,
+    createdAt: '2026-12-16T00:00:00.000Z',
+    updatedAt: '2026-12-16T00:00:00.000Z',
+    startedAt: null,
+    completedAt: null,
+    sources: [],
+    ...overrides
+  };
+}
+
+function renderCanvas(overrides: Partial<CanvasWorkspaceProps> = {}) {
+  const root = node('root', { createdAt: '2026-12-16T00:00:01.000Z' });
+  const branchA = node('branch-a', {
+    parentId: 'root',
+    createdAt: '2026-12-16T00:00:02.000Z'
+  });
+  const branchB = node('branch-b', {
+    parentId: 'root',
+    createdAt: '2026-12-16T00:00:03.000Z'
+  });
+  const props: CanvasWorkspaceProps = {
+    nodes: [root, branchA, branchB],
+    selectedIds: ['branch-a'],
+    generating: false,
+    onSelectionChange: vi.fn(),
+    onOpenInspector: vi.fn(),
+    onContinueSelected: vi.fn(),
+    onOpenMerge: vi.fn(),
+    onClearSelection: vi.fn(),
+    onSwitchToOutline: vi.fn(),
+    ...overrides
+  };
+  const result = render(<CanvasWorkspace {...props} />);
+  return { ...result, props, root, branchA, branchB };
+}
+
+class ResizeObserverMock {
+  observe() {}
+  unobserve() {}
+  disconnect() {}
+}
+
+beforeEach(() => {
+  vi.stubGlobal('ResizeObserver', ResizeObserverMock);
+});
+
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+});
+
+describe('CanvasWorkspace', () => {
+  it('renders selected, ancestor, and dimmed node states', async () => {
+    renderCanvas();
+
+    expect(await screen.findByText('branch-a')).toBeInTheDocument();
+    expect(document.querySelector('[data-node-id="branch-a"]')).toHaveAttribute('data-visual-state', 'selected');
+    expect(document.querySelector('[data-node-id="root"]')).toHaveAttribute('data-visual-state', 'ancestor');
+    expect(document.querySelector('[data-node-id="branch-b"]')).toHaveAttribute('data-visual-state', 'dimmed');
+  });
+
+  it('offers merge only when two completed nodes are selected', async () => {
+    const onOpenMerge = vi.fn();
+    const onClearSelection = vi.fn();
+    renderCanvas({
+      selectedIds: ['branch-a', 'branch-b'],
+      onOpenMerge,
+      onClearSelection
+    });
+
+    expect(await screen.findByText('已选 2 个节点')).toBeInTheDocument();
+    expect(screen.getByText('有效来源 2 个')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: /合并提问/ }));
+    expect(onOpenMerge).toHaveBeenCalledTimes(1);
+
+    await userEvent.click(screen.getByRole('button', { name: /清空选择/ }));
+    expect(onClearSelection).toHaveBeenCalledTimes(1);
+  });
+
+  it('disables merge when fewer than two selected nodes are completed', async () => {
+    const generatingNode = node('generating', { status: 'generating' });
+    renderCanvas({ nodes: [node('root'), generatingNode], selectedIds: ['root', 'generating'] });
+
+    const mergeButton = await screen.findByRole('button', { name: /合并提问/ });
+    expect(mergeButton).toBeDisabled();
+    expect(screen.getByText('有效来源 1 个')).toBeInTheDocument();
+    expect(screen.getByText('至少需要 2 个已完成节点作为合并来源。')).toBeInTheDocument();
+  });
+
+  it('suggests the outline at 50 nodes and opens it on demand', async () => {
+    const onSwitchToOutline = vi.fn();
+    const nodes = Array.from({ length: 50 }, (_, index) => node(`node-${index}`));
+    renderCanvas({ nodes, selectedIds: [], onSwitchToOutline });
+
+    expect(await screen.findByText('节点较多（50 个），建议使用大纲浏览。')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: '打开大纲' }));
+    expect(onSwitchToOutline).toHaveBeenCalledTimes(1);
+  });
+
+  it('uses Enter to continue a single completed node but ignores editable targets', async () => {
+    const onContinueSelected = vi.fn();
+    render(
+      <>
+        <CanvasWorkspace
+          nodes={[node('root')]}
+          selectedIds={['root']}
+          generating={false}
+          onSelectionChange={vi.fn()}
+          onOpenInspector={vi.fn()}
+          onContinueSelected={onContinueSelected}
+          onOpenMerge={vi.fn()}
+          onClearSelection={vi.fn()}
+          onSwitchToOutline={vi.fn()}
+        />
+        <input aria-label="composer" />
+      </>
+    );
+
+    await screen.findByText('root');
+    fireEvent.keyDown(window, { key: 'Enter' });
+    expect(onContinueSelected).toHaveBeenCalledWith('root');
+
+    fireEvent.keyDown(screen.getByLabelText('composer'), { key: 'Enter' });
+    expect(onContinueSelected).toHaveBeenCalledTimes(1);
+  });
+});
