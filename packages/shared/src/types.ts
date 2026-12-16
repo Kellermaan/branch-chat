@@ -57,6 +57,11 @@ export interface UserModelConfigView extends AvailableModel {
   version: number;
 }
 
+export interface UserSettingsView {
+  defaultModel: ModelRef | null;
+  lastModel: ModelRef | null;
+}
+
 export interface AdminModelView extends AvailableModel {
   source: 'system' | 'admin_granted';
   baseUrl: string;
