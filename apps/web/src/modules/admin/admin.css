@@ -70,6 +70,12 @@
   color: #172126;
 }
 
+.admin-icon-button-active {
+  border-color: #b9ded8;
+  background: #e8f4f2;
+  color: #0f766e;
+}
+
 .admin-alert {
   display: flex;
   align-items: flex-start;

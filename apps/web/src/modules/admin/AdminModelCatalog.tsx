@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { Fragment, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   AlertTriangle,
@@ -7,13 +7,15 @@ import {
   Pencil,
   Plus,
   Power,
-  Server
+  Server,
+  Users
 } from 'lucide-react';
 import { MODEL_SOURCE_LABELS, type AdminModelView } from '@branch-chat/shared';
 import { ApiError, isConflictError } from '../../lib/api';
 import { formatModelPrice, formatNumber } from '../../lib/format';
 import { queryKeys } from '../../lib/query-keys';
 import { adminApi } from './admin-api';
+import { AdminGrantManager } from './AdminGrantManager';
 import { AdminModelForm } from './AdminModelForm';
 
 const SOURCE_ORDER = ['system', 'admin_granted'] as const;
@@ -27,13 +29,17 @@ function AdminModelRow({
   online,
   pending,
   onEdit,
-  onToggle
+  onToggle,
+  onManageGrants,
+  grantOpen
 }: {
   model: AdminModelView;
   online: boolean;
   pending: boolean;
   onEdit: () => void;
   onToggle: () => void;
+  onManageGrants?: () => void;
+  grantOpen?: boolean;
 }) {
   return (
     <article className="admin-model-row">
@@ -57,6 +63,18 @@ function AdminModelRow({
         </div>
       </div>
       <div className="admin-model-actions">
+        {onManageGrants ? (
+          <button
+            type="button"
+            className={`admin-icon-button ${grantOpen ? 'admin-icon-button-active' : ''}`}
+            onClick={onManageGrants}
+            aria-label={`管理 ${model.name} 授权`}
+            aria-expanded={grantOpen}
+            title="管理授权"
+          >
+            <Users size={16} aria-hidden="true" />
+          </button>
+        ) : null}
         <button
           type="button"
           className="admin-icon-button"
@@ -85,6 +103,7 @@ export function AdminModelCatalog({ online }: { online: boolean }) {
   const queryClient = useQueryClient();
   const modelsQuery = useQuery({ queryKey: queryKeys.admin.models, queryFn: adminApi.models });
   const [editing, setEditing] = useState<AdminModelView | 'new' | null>(null);
+  const [grantingId, setGrantingId] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [conflict, setConflict] = useState(false);
@@ -120,6 +139,7 @@ export function AdminModelCatalog({ online }: { online: boolean }) {
     setError(null);
     setConflict(false);
     setEditing(next);
+    setGrantingId(null);
   }
 
   const models = modelsQuery.data ?? [];
@@ -205,19 +225,42 @@ export function AdminModelCatalog({ online }: { online: boolean }) {
                 </div>
                 <div className="admin-model-list">
                   {group.map((model) => (
-                    <AdminModelRow
-                      key={model.modelId}
-                      model={model}
-                      online={online}
-                      pending={toggleMutation.isPending && toggleMutation.variables?.modelId === model.modelId}
-                      onEdit={() => openEditor(model)}
-                      onToggle={() => {
-                        setNotice(null);
-                        setError(null);
-                        setConflict(false);
-                        toggleMutation.mutate(model);
-                      }}
-                    />
+                    <Fragment key={model.modelId}>
+                      <AdminModelRow
+                        model={model}
+                        online={online}
+                        pending={toggleMutation.isPending && toggleMutation.variables?.modelId === model.modelId}
+                        onEdit={() => openEditor(model)}
+                        onToggle={() => {
+                          setNotice(null);
+                          setError(null);
+                          setConflict(false);
+                          toggleMutation.mutate(model);
+                        }}
+                        onManageGrants={model.source === 'admin_granted'
+                          ? () => {
+                              setNotice(null);
+                              setError(null);
+                              setConflict(false);
+                              setGrantingId((current) => current === model.modelId ? null : model.modelId);
+                            }
+                          : undefined}
+                        grantOpen={grantingId === model.modelId}
+                      />
+                      {grantingId === model.modelId && model.source === 'admin_granted' ? (
+                        <AdminGrantManager
+                          model={model}
+                          online={online}
+                          onClose={() => setGrantingId(null)}
+                          onUpdated={(updated) => {
+                            queryClient.setQueryData<AdminModelView[]>(queryKeys.admin.models, (current) =>
+                              current?.map((entry) => entry.modelId === updated.modelId ? updated : entry)
+                            );
+                            setNotice(`模型“${updated.name}”的授权已更新。`);
+                          }}
+                        />
+                      ) : null}
+                    </Fragment>
                   ))}
                 </div>
               </section>

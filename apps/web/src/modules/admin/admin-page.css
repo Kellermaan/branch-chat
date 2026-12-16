@@ -279,6 +279,142 @@
   flex: 0 0 auto;
 }
 
+.admin-grants-panel {
+  display: grid;
+  gap: 14px;
+  padding: 16px 18px 18px;
+  border-bottom: 1px solid #e4ebec;
+  background: #f8fbfb;
+}
+
+.admin-grants-panel:last-child {
+  border-bottom: 0;
+}
+
+.admin-grants-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 14px;
+}
+
+.admin-grants-head h3,
+.admin-grants-section-head h4 {
+  margin: 0;
+  color: #172126;
+  letter-spacing: 0;
+}
+
+.admin-grants-head h3 {
+  font-size: 15px;
+}
+
+.admin-grants-head p {
+  max-width: 760px;
+  margin: 4px 0 0;
+  color: #607176;
+  font-size: 12px;
+  line-height: 1.55;
+}
+
+.admin-grants-section {
+  display: grid;
+  gap: 10px;
+  padding-top: 14px;
+  border-top: 1px solid #e4ebec;
+}
+
+.admin-grants-section:first-of-type {
+  padding-top: 0;
+  border-top: 0;
+}
+
+.admin-grants-section-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.admin-grants-section-head h4 {
+  font-size: 13px;
+}
+
+.admin-grants-section-head span,
+.admin-grants-empty {
+  color: #607176;
+  font-size: 12px;
+}
+
+.admin-grants-empty {
+  margin: 0;
+  line-height: 1.55;
+}
+
+.admin-grant-list {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  border: 1px solid #dbe4e6;
+  border-radius: 6px;
+  background: #ffffff;
+  list-style: none;
+  overflow: hidden;
+}
+
+.admin-grant-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 12px;
+  border-bottom: 1px solid #e4ebec;
+}
+
+.admin-grant-row:last-child {
+  border-bottom: 0;
+}
+
+.admin-grant-row > div {
+  min-width: 0;
+  display: grid;
+  gap: 2px;
+}
+
+.admin-grant-row strong {
+  overflow-wrap: anywhere;
+  color: #26383d;
+  font-size: 13px;
+}
+
+.admin-grant-row span {
+  color: #607176;
+  font-size: 11px;
+}
+
+.admin-user-search {
+  display: flex;
+  align-items: flex-end;
+  gap: 10px;
+}
+
+.admin-user-search .admin-field {
+  flex: 1 1 auto;
+}
+
+.admin-user-search .admin-secondary-button {
+  flex: 0 0 auto;
+}
+
+.admin-revoke-button {
+  color: #8f2520;
+}
+
+.admin-revoke-button:hover:not(:disabled) {
+  border-color: #efc6c3;
+  background: #fff3f2;
+}
+
 @media (max-width: 720px) {
   .admin-scroll {
     padding: 16px 12px 36px;
@@ -303,5 +439,15 @@
 
   .admin-model-actions {
     align-self: flex-end;
+  }
+
+  .admin-user-search {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .admin-grant-row {
+    align-items: flex-start;
+    flex-direction: column;
   }
 }
