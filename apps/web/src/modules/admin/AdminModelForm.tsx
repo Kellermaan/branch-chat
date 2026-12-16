@@ -5,6 +5,7 @@ import type { AdminModelView } from '@branch-chat/shared';
 import { ApiError, isConflictError } from '../../lib/api';
 import { queryKeys } from '../../lib/query-keys';
 import { adminApi, type CreateAdminModelInput, type UpdateAdminModelInput } from './admin-api';
+import './admin.css';
 
 type AdminModelSource = 'system' | 'admin_granted';
 
