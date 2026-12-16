@@ -10,6 +10,7 @@ import { toErrorPayload } from '../infra/errors.js';
 import type { AuthService } from '../auth/service.js';
 import type { ContextService } from '../context/service.js';
 import type { ConversationService } from '../conversation/service.js';
+import type { MergeService } from '../merge/service.js';
 import type { ModelCatalogService } from '../model-catalog/service.js';
 import type { ModelConfigService } from '../model-config/service.js';
 import type { ThreadService } from '../threads/service.js';
@@ -17,6 +18,7 @@ import { createAuthRouter } from './routes/auth.js';
 import { createAdminModelsRouter } from './routes/admin-models.js';
 import { createContextRouter } from './routes/context.js';
 import { createConversationRouter } from './routes/conversation.js';
+import { createMergeRouter } from './routes/merge.js';
 import { createModelsRouter } from './routes/models.js';
 import { createThreadsRouter } from './routes/threads.js';
 import { notFoundHandler, sameOriginGuard, securityHeaders } from './http.js';
@@ -30,6 +32,7 @@ export interface AppDependencies {
   threads?: ThreadService;
   context?: ContextService;
   conversation?: ConversationService;
+  merge?: MergeService;
   emailSender: EmailSender;
   clock?: Clock;
   rateLimiter?: RateLimiter;
@@ -83,6 +86,12 @@ export function createApp(deps: AppDependencies): Express {
         conversation: deps.conversation,
         limiter
       })
+    );
+  }
+  if (deps.merge) {
+    app.use(
+      '/api/threads',
+      createMergeRouter({ auth: deps.auth, merge: deps.merge, limiter })
     );
   }
 
