@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
-import { GitBranch, LoaderCircle, ShieldCheck, WifiOff } from 'lucide-react';
+import { LoaderCircle, Settings, ShieldCheck, WifiOff } from 'lucide-react';
 import type { UserSummary } from '@branch-chat/shared';
 import { useOnlineStatus } from '../../lib/hooks';
 import { useAuth } from '../auth/AuthProvider';
@@ -12,6 +12,8 @@ import {
   UnverifiedPage,
   VerifyEmailPage
 } from '../auth/AuthPages';
+import { ThreadContentPlaceholder, ThreadWorkspacePage } from '../threads/ThreadWorkspacePage';
+import { WorkspaceIndex, WorkspaceShell } from '../threads/WorkspaceShell';
 import './shell.css';
 
 function homeFor(user: UserSummary): string {
@@ -103,14 +105,14 @@ function OfflineBanner() {
   );
 }
 
-function WorkspacePlaceholder() {
+function WorkspaceSettingsPlaceholder() {
   return (
-    <main className="shell-placeholder">
+    <main className="shell-inline-placeholder">
       <div className="shell-placeholder-mark" aria-hidden="true">
-        <GitBranch size={24} />
+        <Settings size={24} />
       </div>
-      <h1>个人工作区</h1>
-      <p>正在接入会话列表与对话画布。</p>
+      <h1>账号设置</h1>
+      <p>正在接入账号安全、个人模型与数据管理。</p>
     </main>
   );
 }
@@ -140,13 +142,20 @@ export function AppRoutes() {
         <Route path="/reset-password" element={<ResetPasswordPage />} />
         <Route path="/unverified" element={<RequireUnverifiedAccount />} />
         <Route
-          path="/workspace/*"
+          path="/workspace"
           element={
             <RequireVerifiedAccount adminOnly={false}>
-              <WorkspacePlaceholder />
+              <WorkspaceShell />
             </RequireVerifiedAccount>
           }
-        />
+        >
+          <Route index element={<WorkspaceIndex />} />
+          <Route path="settings" element={<WorkspaceSettingsPlaceholder />} />
+          <Route path=":threadId" element={<ThreadWorkspacePage />}>
+            <Route index element={<ThreadContentPlaceholder />} />
+          </Route>
+          <Route path="*" element={<Navigate to="/workspace" replace />} />
+        </Route>
         <Route
           path="/admin/*"
           element={

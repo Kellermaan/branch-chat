@@ -2,7 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { UserSummary } from '@branch-chat/shared';
+import type { ThreadSummary, UserSummary } from '@branch-chat/shared';
 import { AuthProvider } from '../auth/AuthProvider';
 import { AppRoutes } from './AppShell';
 
@@ -22,6 +22,16 @@ const adminUser: UserSummary = {
   role: 'admin'
 };
 
+const workspaceThread: ThreadSummary = {
+  id: '00000000-0000-4000-8000-000000000101',
+  title: 'Workspace thread',
+  nodeCount: 0,
+  generatingNodeId: null,
+  createdAt: '2026-12-16T01:00:00.000Z',
+  updatedAt: '2026-12-16T02:00:00.000Z',
+  version: 1
+};
+
 function jsonResponse(body: unknown, status = 200) {
   return new Response(JSON.stringify(body), {
     status,
@@ -37,6 +47,12 @@ function renderRoutes(path: string, user: UserSummary | null) {
         return user
           ? jsonResponse({ user, csrfToken: 'csrf-token', expiresAt: '2027-01-15T00:00:00.000Z' })
           : jsonResponse({ error: { code: 'UNAUTHENTICATED', message: '请先登录。' } }, 401);
+      }
+      if (String(input) === '/api/threads') {
+        return jsonResponse({ threads: [workspaceThread] });
+      }
+      if (String(input) === `/api/threads/${workspaceThread.id}`) {
+        return jsonResponse({ thread: workspaceThread, nodes: [] });
       }
       return jsonResponse({}, 404);
     })
@@ -70,7 +86,7 @@ describe('application shell routes', () => {
   it('renders the workspace for a verified user', async () => {
     renderRoutes('/workspace', verifiedUser);
 
-    expect(await screen.findByRole('heading', { name: '个人工作区' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Workspace thread' })).toBeInTheDocument();
   });
 
   it('redirects unverified accounts to the verification gate', async () => {
@@ -85,7 +101,7 @@ describe('application shell routes', () => {
     adminRender.unmount();
 
     renderRoutes('/admin', verifiedUser);
-    expect(await screen.findByRole('heading', { name: '个人工作区' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Workspace thread' })).toBeInTheDocument();
   });
 
   it('shows a global offline notice without hiding the current route', async () => {
