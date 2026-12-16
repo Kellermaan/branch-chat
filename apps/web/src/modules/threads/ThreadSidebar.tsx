@@ -9,6 +9,7 @@ import {
 } from 'lucide-react';
 import type { ThreadSummary } from '@branch-chat/shared';
 import { formatRelativeTime } from '../../lib/format';
+import { useOnlineStatus } from '../../lib/hooks';
 import { threadErrorMessage } from './threads-api';
 
 export function ThreadSidebar({
@@ -34,6 +35,8 @@ export function ThreadSidebar({
   onRename: (thread: ThreadSummary) => void;
   onDelete: (thread: ThreadSummary) => void;
 }) {
+  const online = useOnlineStatus();
+
   return (
     <aside className="thread-sidebar" aria-label="会话列表">
       <div className="thread-sidebar-brand">
@@ -47,17 +50,23 @@ export function ThreadSidebar({
           type="button"
           className="thread-create-button"
           onClick={onCreate}
-          disabled={creating}
+          disabled={creating || !online}
+          title={!online ? '当前离线，无法创建会话' : '新建会话'}
         >
           {creating ? <LoaderCircle className="workspace-spin" size={16} aria-hidden="true" /> : <Plus size={16} aria-hidden="true" />}
           {creating ? '正在创建…' : '新建会话'}
         </button>
       </div>
+      {!online ? (
+        <div className="thread-sidebar-offline" role="status">
+          当前离线，无法创建、重命名或删除会话。
+        </div>
+      ) : null}
       {createError ? (
         <div className="thread-sidebar-alert" role="alert">
           <AlertCircle size={15} aria-hidden="true" />
           <span>{threadErrorMessage(createError)}</span>
-          <button type="button" onClick={onCreate}>重试</button>
+          <button type="button" onClick={onCreate} disabled={!online}>重试</button>
         </div>
       ) : null}
       {error ? (
@@ -104,6 +113,7 @@ export function ThreadSidebar({
                   className="thread-icon-button"
                   title="重命名会话"
                   aria-label={`重命名 ${thread.title}`}
+                  disabled={!online}
                   onClick={() => onRename(thread)}
                 >
                   <Pencil size={14} aria-hidden="true" />
@@ -113,6 +123,7 @@ export function ThreadSidebar({
                   className="thread-icon-button thread-icon-danger"
                   title="删除会话"
                   aria-label={`删除 ${thread.title}`}
+                  disabled={!online}
                   onClick={() => onDelete(thread)}
                 >
                   <Trash2 size={14} aria-hidden="true" />

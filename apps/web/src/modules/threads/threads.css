@@ -81,6 +81,17 @@
   line-height: 1.45;
 }
 
+.thread-sidebar-offline {
+  margin: 0 12px 8px;
+  padding: 8px 10px;
+  border: 1px solid #6f5a32;
+  border-radius: 6px;
+  background: #352f24;
+  color: #f4d9a6;
+  font-size: 12px;
+  line-height: 1.45;
+}
+
 .thread-sidebar-alert span {
   flex: 1;
 }
@@ -93,6 +104,11 @@
   font-weight: 700;
   text-decoration: underline;
   cursor: pointer;
+}
+
+.thread-sidebar-alert button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
 }
 
 .thread-list {
@@ -200,6 +216,11 @@
   border-color: #40585d;
   background: #31484d;
   color: #ffffff;
+}
+
+.thread-icon-button:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
 }
 
 .thread-icon-danger:hover:not(:disabled) {
@@ -349,6 +370,11 @@
   border-color: #cedadd;
   background: #f2f6f7;
   color: #172126;
+}
+
+.workspace-icon-button:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
 }
 
 .workspace-icon-danger:hover:not(:disabled) {

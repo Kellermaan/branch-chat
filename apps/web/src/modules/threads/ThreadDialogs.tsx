@@ -3,6 +3,7 @@ import { AlertCircle, LoaderCircle, Trash2, X } from 'lucide-react';
 import { useQueryClient } from '@tanstack/react-query';
 import type { ThreadSummary } from '@branch-chat/shared';
 import { isConflictError } from '../../lib/api';
+import { useOnlineStatus } from '../../lib/hooks';
 import { queryKeys } from '../../lib/query-keys';
 import { threadErrorMessage, threadsApi } from './threads-api';
 
@@ -31,10 +32,15 @@ export function RenameThreadDialog({
   const [title, setTitle] = useState(thread.title);
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
+  const online = useOnlineStatus();
   useDialogEscape(onCancel);
 
   async function handleSubmit(event: FormEvent) {
     event.preventDefault();
+    if (!online) {
+      setError('当前处于离线状态，无法保存会话标题。');
+      return;
+    }
     const nextTitle = title.trim();
     if (!nextTitle) {
       setError('会话标题不能为空。');
@@ -72,6 +78,11 @@ export function RenameThreadDialog({
           </button>
         </div>
         {error ? <div className="thread-dialog-alert" role="alert"><AlertCircle size={15} aria-hidden="true" />{error}</div> : null}
+        {!online ? (
+          <p className="thread-dialog-warning" role="status">
+            当前离线，无法保存会话标题。已输入内容会保留到重新连接。
+          </p>
+        ) : null}
         <label className="thread-field">
           <span>会话标题</span>
           <input
@@ -84,7 +95,7 @@ export function RenameThreadDialog({
         </label>
         <div className="thread-dialog-actions">
           <button type="button" className="workspace-text-button" onClick={onCancel}>取消</button>
-          <button type="submit" className="workspace-primary-button" disabled={pending || !title.trim()}>
+          <button type="submit" className="workspace-primary-button" disabled={pending || !title.trim() || !online}>
             {pending ? <LoaderCircle className="workspace-spin" size={15} aria-hidden="true" /> : null}
             {pending ? '正在保存…' : '保存标题'}
           </button>
@@ -106,9 +117,14 @@ export function DeleteThreadDialog({
   const queryClient = useQueryClient();
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
+  const online = useOnlineStatus();
   useDialogEscape(onCancel);
 
   async function handleDelete() {
+    if (!online) {
+      setError('当前处于离线状态，无法删除会话。');
+      return;
+    }
     setError(null);
     setPending(true);
     try {
@@ -148,9 +164,12 @@ export function DeleteThreadDialog({
         {thread.generatingNodeId ? (
           <p className="thread-dialog-warning">当前会话正在生成。删除前会停止进行中的生成任务。</p>
         ) : null}
+        {!online ? (
+          <p className="thread-dialog-warning" role="status">当前离线，无法删除会话。</p>
+        ) : null}
         <div className="thread-dialog-actions">
           <button type="button" className="workspace-text-button" onClick={onCancel}>取消</button>
-          <button type="button" className="workspace-danger-button" onClick={() => void handleDelete()} disabled={pending}>
+          <button type="button" className="workspace-danger-button" onClick={() => void handleDelete()} disabled={pending || !online}>
             {pending ? <LoaderCircle className="workspace-spin" size={15} aria-hidden="true" /> : <Trash2 size={15} aria-hidden="true" />}
             {pending ? '正在删除…' : '确认删除会话'}
           </button>

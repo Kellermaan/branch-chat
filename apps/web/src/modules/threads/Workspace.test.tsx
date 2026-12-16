@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -90,6 +90,9 @@ function installFetch(threads: ThreadSummary[], extra?: (url: string, init?: Req
 }
 
 afterEach(() => {
+  act(() => {
+    window.dispatchEvent(new Event('online'));
+  });
   cleanup();
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
@@ -145,5 +148,41 @@ describe('workspace threads', () => {
         })
       );
     });
+  });
+
+  it('blocks thread creation, rename, and deletion controls while offline', async () => {
+    vi.spyOn(window.navigator, 'onLine', 'get').mockReturnValue(false);
+    installFetch([threadA]);
+    renderWorkspace(`/workspace/${threadA.id}`);
+
+    expect(await screen.findByRole('heading', { name: 'Alpha thread' })).toBeInTheDocument();
+    expect(await screen.findByText('离线')).toBeInTheDocument();
+    expect(screen.getByText(/当前离线，无法创建、重命名或删除会话/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '新建会话' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: '重命名当前会话' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: '删除当前会话' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: `重命名 ${threadA.title}` })).toBeDisabled();
+    expect(screen.getByRole('button', { name: `删除 ${threadA.title}` })).toBeDisabled();
+  });
+
+  it('keeps a rename draft and blocks dialog submission when connectivity drops', async () => {
+    let online = true;
+    vi.spyOn(window.navigator, 'onLine', 'get').mockImplementation(() => online);
+    installFetch([threadA]);
+    renderWorkspace(`/workspace/${threadA.id}`);
+
+    await screen.findByRole('heading', { name: 'Alpha thread' });
+    await userEvent.click(screen.getByRole('button', { name: '重命名当前会话' }));
+    const input = await screen.findByLabelText('会话标题');
+    await userEvent.clear(input);
+    await userEvent.type(input, 'Offline draft');
+    online = false;
+    act(() => {
+      window.dispatchEvent(new Event('offline'));
+    });
+
+    expect(await screen.findByText(/当前离线，无法保存会话标题/)).toBeInTheDocument();
+    expect(input).toHaveValue('Offline draft');
+    expect(screen.getByRole('button', { name: '保存标题' })).toBeDisabled();
   });
 });

@@ -30,6 +30,7 @@ function SyncStatus({ fetching }: { fetching: boolean }) {
 export function ThreadWorkspacePage() {
   const { threadId } = useParams();
   const navigate = useNavigate();
+  const online = useOnlineStatus();
   const { openRenameThread, openDeleteThread } = useOutletContext<WorkspaceOutletContext>();
   const detailQuery = useQuery({
     queryKey: queryKeys.threads.detail(threadId ?? ''),
@@ -80,8 +81,9 @@ export function ThreadWorkspacePage() {
           <button
             type="button"
             className="workspace-icon-button"
-            title="重命名会话"
+            title={online ? '重命名会话' : '当前离线，无法重命名会话'}
             aria-label="重命名当前会话"
+            disabled={!online}
             onClick={() => openRenameThread(thread)}
           >
             <Pencil size={16} aria-hidden="true" />
@@ -89,8 +91,9 @@ export function ThreadWorkspacePage() {
           <button
             type="button"
             className="workspace-icon-button workspace-icon-danger"
-            title="删除会话"
+            title={online ? '删除会话' : '当前离线，无法删除会话'}
             aria-label="删除当前会话"
+            disabled={!online}
             onClick={() => openDeleteThread(thread)}
           >
             <Trash2 size={16} aria-hidden="true" />
