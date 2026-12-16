@@ -52,6 +52,9 @@
 }
 
 .conversation-toolbar-note {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
   color: #667a7f;
   font-size: 12px;
 }
@@ -884,6 +887,21 @@
   .node-inspector {
     width: 318px;
     flex-basis: 318px;
+  }
+}
+
+@media (max-width: 900px) {
+  .conversation-body {
+    position: relative;
+  }
+
+  .node-inspector {
+    position: absolute;
+    inset: 0;
+    z-index: 24;
+    width: 100%;
+    flex-basis: auto;
+    border-left: 0;
   }
 }
 
