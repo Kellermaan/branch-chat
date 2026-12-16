@@ -1,8 +1,9 @@
 import type { ReactNode } from 'react';
 import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
-import { LoaderCircle, ShieldCheck, WifiOff } from 'lucide-react';
+import { LoaderCircle, WifiOff } from 'lucide-react';
 import type { UserSummary } from '@branch-chat/shared';
 import { useOnlineStatus } from '../../lib/hooks';
+import { AdminPage } from '../admin/AdminPage';
 import { useAuth } from '../auth/AuthProvider';
 import {
   ForgotPasswordPage,
@@ -107,18 +108,6 @@ function OfflineBanner() {
   );
 }
 
-function AdminPlaceholder() {
-  return (
-    <main className="shell-placeholder">
-      <div className="shell-placeholder-mark" aria-hidden="true">
-        <ShieldCheck size={24} />
-      </div>
-      <h1>管理员后台</h1>
-      <p>正在接入模型目录与用户授权。</p>
-    </main>
-  );
-}
-
 export function AppRoutes() {
   return (
     <>
@@ -150,7 +139,7 @@ export function AppRoutes() {
           path="/admin/*"
           element={
             <RequireVerifiedAccount adminOnly>
-              <AdminPlaceholder />
+              <AdminPage />
             </RequireVerifiedAccount>
           }
         />

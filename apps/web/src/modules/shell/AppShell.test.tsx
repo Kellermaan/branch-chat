@@ -63,6 +63,12 @@ function renderRoutes(path: string, user: UserSummary | null) {
       if (String(input) === '/api/models/personal') {
         return jsonResponse({ models: [] });
       }
+      if (String(input) === '/api/admin/models') {
+        return jsonResponse({ models: [] });
+      }
+      if (String(input) === '/api/admin/audit-logs?limit=100') {
+        return jsonResponse({ logs: [] });
+      }
       if (String(input) === '/api/account/overview') {
         return jsonResponse({
           overview: {
@@ -137,6 +143,8 @@ describe('application shell routes', () => {
   it('separates administrator and user destinations', async () => {
     const adminRender = renderRoutes('/workspace', adminUser);
     expect(await screen.findByRole('heading', { name: '管理员后台' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: '模型目录' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: '操作审计' })).toBeInTheDocument();
     adminRender.unmount();
 
     renderRoutes('/admin', verifiedUser);
