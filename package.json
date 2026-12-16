@@ -13,7 +13,8 @@
     "test:web": "pnpm --filter @branch-chat/web test",
     "typecheck": "pnpm -r typecheck",
     "lint": "eslint .",
-    "validate": "pnpm typecheck && pnpm lint && pnpm test && pnpm build",
+    "test:scripts": "node --test scripts/*.test.mjs",
+    "validate": "pnpm typecheck && pnpm lint && pnpm test:scripts && pnpm test && pnpm build",
     "commit:check": "node scripts/validate-commit-msg.mjs"
   },
   "devDependencies": {
