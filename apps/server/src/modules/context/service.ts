@@ -13,7 +13,7 @@ import type { AppDatabase } from '../persistence/db.js';
 import { AppError } from '../infra/errors.js';
 import type { ModelCatalogService } from '../model-catalog/service.js';
 
-const SYSTEM_PROMPT =
+export const CONTEXT_SYSTEM_PROMPT =
   '你正在使用 Branch Chat。请严格依据提供的对话上下文回答当前问题。共同上下文只出现一次，各来源按标注顺序阅读；不要假设未提供的兄弟分支内容。信息不足时请明确说明。';
 const PENDING_MERGE_NODE_ID = '__pending_merge__';
 
@@ -504,7 +504,7 @@ export class ContextService {
   private computePreviewBudget(promptText: string, model: ModelSnapshot): Pick<ContextPreview,
     'estimatedInputTokens' | 'availableInputTokens' | 'budgetRatio' | 'budgetStatus' | 'budgetMessage'> {
     const estimatedInputTokens = estimateMessagesTokens([
-      { content: SYSTEM_PROMPT },
+      { content: CONTEXT_SYSTEM_PROMPT },
       { content: promptText }
     ]);
     const budget = computeBudget(estimatedInputTokens, model.contextWindow, model.maxOutput);
