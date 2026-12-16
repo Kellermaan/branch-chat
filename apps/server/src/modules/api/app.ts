@@ -30,6 +30,7 @@ import { createMergeRouter } from './routes/merge.js';
 import { createModelsRouter } from './routes/models.js';
 import { createThreadsRouter } from './routes/threads.js';
 import { notFoundHandler, sameOriginGuard, securityHeaders } from './http.js';
+import { mountWebApp, resolveWebDistPath } from './static-web.js';
 
 export interface AppDependencies {
   db: AppDatabase;
@@ -48,6 +49,7 @@ export interface AppDependencies {
   emailSender: EmailSender;
   clock?: Clock;
   rateLimiter?: RateLimiter;
+  webDistPath?: string;
 }
 
 export function createApp(deps: AppDependencies): Express {
@@ -140,6 +142,9 @@ export function createApp(deps: AppDependencies): Express {
   }
 
   app.use('/api', notFoundHandler);
+  if (deps.config.isProduction) {
+    mountWebApp(app, deps.webDistPath ?? resolveWebDistPath());
+  }
 
   const errorHandler: ErrorRequestHandler = (error, req, res, _next) => {
     if (error instanceof SyntaxError && 'body' in error) {
