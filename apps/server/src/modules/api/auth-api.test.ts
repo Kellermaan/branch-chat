@@ -4,7 +4,19 @@ import { createInMemoryDatabase } from '../persistence/db.js';
 import { MemoryEmailSender } from '../infra/email.js';
 import { loadConfig } from '../infra/config.js';
 import { AuthService } from '../auth/service.js';
+import { ModelCatalogService } from '../model-catalog/service.js';
+import { ModelConfigService } from '../model-config/service.js';
+import type { ModelClient } from '../model-catalog/client.js';
 import { createApp } from './app.js';
+
+const noopModelClient: ModelClient = {
+  async complete() {
+    throw new Error('Model calls are not used in auth API tests');
+  },
+  async testConnection() {
+    return undefined;
+  }
+};
 
 function createTestApp() {
   const db = createInMemoryDatabase();
@@ -16,7 +28,9 @@ function createTestApp() {
     SESSION_COOKIE_SECURE: 'false'
   });
   const auth = new AuthService(db, config, emailSender);
-  const app = createApp({ db, config, auth, emailSender });
+  const modelCatalog = new ModelCatalogService(db, config, auth);
+  const modelConfig = new ModelConfigService(db, config, auth, modelCatalog, noopModelClient);
+  const app = createApp({ db, config, auth, modelCatalog, modelConfig, emailSender });
   return { app, db, emailSender, auth, config };
 }
 

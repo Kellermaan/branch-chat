@@ -8,13 +8,19 @@ import { systemClock } from '../infra/clock.js';
 import { RateLimiter } from '../infra/rate-limit.js';
 import { toErrorPayload } from '../infra/errors.js';
 import type { AuthService } from '../auth/service.js';
+import type { ModelCatalogService } from '../model-catalog/service.js';
+import type { ModelConfigService } from '../model-config/service.js';
 import { createAuthRouter } from './routes/auth.js';
+import { createAdminModelsRouter } from './routes/admin-models.js';
+import { createModelsRouter } from './routes/models.js';
 import { notFoundHandler, sameOriginGuard, securityHeaders } from './http.js';
 
 export interface AppDependencies {
   db: AppDatabase;
   config: AppConfig;
   auth: AuthService;
+  modelCatalog: ModelCatalogService;
+  modelConfig: ModelConfigService;
   emailSender: EmailSender;
   clock?: Clock;
   rateLimiter?: RateLimiter;
@@ -44,6 +50,16 @@ export function createApp(deps: AppDependencies): Express {
   });
 
   app.use('/api/auth', createAuthRouter({ auth: deps.auth, config: deps.config, limiter }));
+  app.use(
+    '/api/models',
+    createModelsRouter({
+      auth: deps.auth,
+      catalog: deps.modelCatalog,
+      modelConfig: deps.modelConfig,
+      limiter
+    })
+  );
+  app.use('/api/admin', createAdminModelsRouter({ auth: deps.auth, catalog: deps.modelCatalog }));
 
   app.use('/api', notFoundHandler);
 
