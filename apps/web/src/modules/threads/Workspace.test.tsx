@@ -5,7 +5,7 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { ThreadDetail, ThreadSummary } from '@branch-chat/shared';
 import { AuthProvider } from '../auth/AuthProvider';
-import { ThreadContentPlaceholder, ThreadWorkspacePage } from './ThreadWorkspacePage';
+import { ThreadWorkspacePage } from './ThreadWorkspacePage';
 import { WorkspaceIndex, WorkspaceShell } from './WorkspaceShell';
 
 const threadA: ThreadSummary = {
@@ -43,7 +43,7 @@ function renderWorkspace(initialEntry: string) {
             <Route path="/workspace" element={<WorkspaceShell />}>
               <Route index element={<WorkspaceIndex />} />
               <Route path=":threadId" element={<ThreadWorkspacePage />}>
-                <Route index element={<ThreadContentPlaceholder />} />
+                <Route index element={<div>thread content</div>} />
               </Route>
             </Route>
             <Route path="/login" element={<div>login-page</div>} />

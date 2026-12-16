@@ -10,7 +10,7 @@ import { threadsApi } from './threads-api';
 import type { WorkspaceOutletContext } from './WorkspaceShell';
 import { WorkspaceError, WorkspaceLoading } from './WorkspaceStates';
 
-export interface ThreadOutletContext {
+interface ThreadOutletContext {
   thread: ThreadSummary;
   detail: ThreadDetail;
   refetch: () => Promise<unknown>;
@@ -105,18 +105,5 @@ export function ThreadWorkspacePage() {
         <Outlet context={{ thread, detail, refetch: detailQuery.refetch } satisfies ThreadOutletContext} />
       </div>
     </div>
-  );
-}
-
-export function useThreadOutlet(): ThreadOutletContext {
-  return useOutletContext<ThreadOutletContext>();
-}
-
-export function ThreadContentPlaceholder() {
-  const { detail } = useThreadOutlet();
-  return (
-    <main className="thread-content-placeholder">
-      <p>{detail.nodes.length === 0 ? '这是空会话。输入第一条问题后，画布会创建根节点。' : '画布模块正在接入当前会话。'}</p>
-    </main>
   );
 }

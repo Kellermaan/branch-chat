@@ -453,22 +453,6 @@
   overflow: hidden;
 }
 
-.thread-content-placeholder {
-  height: 100%;
-  display: grid;
-  place-items: center;
-  padding: 28px;
-  color: #65777c;
-  font-size: 14px;
-  text-align: center;
-}
-
-.thread-content-placeholder p {
-  margin: 0;
-  max-width: 440px;
-  line-height: 1.6;
-}
-
 .account-menu {
   position: relative;
   margin-left: 4px;
