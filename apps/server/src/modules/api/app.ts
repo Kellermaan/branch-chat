@@ -9,12 +9,14 @@ import { RateLimiter } from '../infra/rate-limit.js';
 import { toErrorPayload } from '../infra/errors.js';
 import type { AuthService } from '../auth/service.js';
 import type { ContextService } from '../context/service.js';
+import type { ConversationService } from '../conversation/service.js';
 import type { ModelCatalogService } from '../model-catalog/service.js';
 import type { ModelConfigService } from '../model-config/service.js';
 import type { ThreadService } from '../threads/service.js';
 import { createAuthRouter } from './routes/auth.js';
 import { createAdminModelsRouter } from './routes/admin-models.js';
 import { createContextRouter } from './routes/context.js';
+import { createConversationRouter } from './routes/conversation.js';
 import { createModelsRouter } from './routes/models.js';
 import { createThreadsRouter } from './routes/threads.js';
 import { notFoundHandler, sameOriginGuard, securityHeaders } from './http.js';
@@ -27,6 +29,7 @@ export interface AppDependencies {
   modelConfig: ModelConfigService;
   threads?: ThreadService;
   context?: ContextService;
+  conversation?: ConversationService;
   emailSender: EmailSender;
   clock?: Clock;
   rateLimiter?: RateLimiter;
@@ -71,6 +74,16 @@ export function createApp(deps: AppDependencies): Express {
   }
   if (deps.context) {
     app.use('/api/threads', createContextRouter({ auth: deps.auth, context: deps.context }));
+  }
+  if (deps.conversation) {
+    app.use(
+      '/api/threads',
+      createConversationRouter({
+        auth: deps.auth,
+        conversation: deps.conversation,
+        limiter
+      })
+    );
   }
 
   app.use('/api', notFoundHandler);
