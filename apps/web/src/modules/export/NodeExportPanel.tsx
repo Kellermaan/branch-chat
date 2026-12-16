@@ -27,6 +27,24 @@ function errorMessage(error: unknown): string {
   return '操作失败，请稍后重试。';
 }
 
+function defaultSummaryModel(
+  models: AvailableModel[],
+  preferred: ModelRef | null,
+  node: NodeView
+): ModelRef | null {
+  const isAvailable = (ref: ModelRef | null) =>
+    Boolean(ref && models.some((model) => model.modelId === ref.id && model.source === ref.source));
+  if (isAvailable(preferred)) {
+    return preferred;
+  }
+  const nodeModel = { id: node.modelSnapshot.modelId, source: node.modelSnapshot.source };
+  if (isAvailable(nodeModel)) {
+    return nodeModel;
+  }
+  const first = models[0];
+  return first ? { id: first.modelId, source: first.source } : null;
+}
+
 const BUDGET_LABELS = {
   normal: '预算正常',
   warning: '上下文已较长',
@@ -90,7 +108,9 @@ export function NodeExportPanel({
   const [notice, setNotice] = useState<string | null>(null);
   const [summaryOpen, setSummaryOpen] = useState(false);
   const [scope, setScope] = useState<SummaryScope>('context');
-  const [summaryModel, setSummaryModel] = useState<ModelRef | null>(preferredModel);
+  const [summaryModel, setSummaryModel] = useState<ModelRef | null>(() =>
+    defaultSummaryModel(availableModels, preferredModel, node)
+  );
   const [summaryResult, setSummaryResult] = useState<SummaryResult | null>(null);
   const [summaryError, setSummaryError] = useState<string | null>(null);
   const [summaryPending, setSummaryPending] = useState(false);
@@ -103,7 +123,7 @@ export function NodeExportPanel({
     setNotice(null);
     setSummaryOpen(false);
     setScope('context');
-    setSummaryModel(preferredModel);
+    setSummaryModel(defaultSummaryModel(availableModels, preferredModel, node));
     setSummaryResult(null);
     setSummaryError(null);
     setSummaryPending(false);

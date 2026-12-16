@@ -68,7 +68,11 @@ function jsonResponse(body: unknown, status = 200) {
   });
 }
 
-function renderPanel(node: NodeView = completedNode, online = true) {
+function renderPanel(
+  node: NodeView = completedNode,
+  online = true,
+  preferredModel = { id: model.modelId, source: model.source }
+) {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={queryClient}>
@@ -76,7 +80,7 @@ function renderPanel(node: NodeView = completedNode, online = true) {
         threadId={node.threadId}
         node={node}
         availableModels={[model]}
-        preferredModel={{ id: model.modelId, source: model.source }}
+        preferredModel={preferredModel}
         online={online}
       />
     </QueryClientProvider>
@@ -204,6 +208,36 @@ describe('NodeExportPanel', () => {
     await userEvent.click(screen.getByRole('button', { name: /生成模型总结/ }));
     expect(await screen.findByText('超过可用输入预算。')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: '确认生成总结' })).toBeDisabled();
+  });
+
+  it('falls back to the node model when the preferred model is unavailable', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () =>
+        jsonResponse({
+          preview: {
+            nodeId: completedNode.id,
+            scope: 'context',
+            nodeCount: 1,
+            model: completedNode.modelSnapshot,
+            estimatedInputTokens: 100,
+            availableInputTokens: 27904,
+            budgetRatio: 0.0036,
+            budgetStatus: 'normal',
+            budgetMessage: '预算充足。',
+            maxCostEstimate: 0.01
+          }
+        })
+      )
+    );
+    renderPanel(completedNode, true, {
+      id: '00000000-0000-4000-8000-000000000099',
+      source: 'user'
+    });
+
+    await userEvent.click(screen.getByRole('button', { name: /生成模型总结/ }));
+    expect(await screen.findByText('预算充足。')).toBeInTheDocument();
+    expect(screen.getByLabelText('总结使用模型')).toHaveValue(`system:${model.modelId}`);
   });
 
   it('disables export actions for unfinished nodes', () => {
