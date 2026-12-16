@@ -7,6 +7,7 @@ import type { Clock } from '../infra/clock.js';
 import { systemClock } from '../infra/clock.js';
 import { RateLimiter } from '../infra/rate-limit.js';
 import { toErrorPayload } from '../infra/errors.js';
+import type { AccountService } from '../accounts/service.js';
 import type { AuthService } from '../auth/service.js';
 import type { ContextService } from '../context/service.js';
 import type { ConversationService } from '../conversation/service.js';
@@ -18,6 +19,7 @@ import type { ModelCatalogService } from '../model-catalog/service.js';
 import type { ModelConfigService } from '../model-config/service.js';
 import type { ThreadService } from '../threads/service.js';
 import { createAuthRouter } from './routes/auth.js';
+import { createAccountRouter } from './routes/account.js';
 import { createBackupRouter } from './routes/backup.js';
 import { createAdminModelsRouter } from './routes/admin-models.js';
 import { createContextRouter } from './routes/context.js';
@@ -42,6 +44,7 @@ export interface AppDependencies {
   jobs?: GenerationJobManager;
   exportService?: ExportService;
   backup?: AccountBackupService;
+  accounts?: AccountService;
   emailSender: EmailSender;
   clock?: Clock;
   rateLimiter?: RateLimiter;
@@ -118,6 +121,18 @@ export function createApp(deps: AppDependencies): Express {
       createBackupRouter({
         auth: deps.auth,
         backup: deps.backup,
+        limiter,
+        jobs: deps.jobs
+      })
+    );
+  }
+  if (deps.accounts) {
+    app.use(
+      '/api/account',
+      createAccountRouter({
+        auth: deps.auth,
+        accounts: deps.accounts,
+        config: deps.config,
         limiter,
         jobs: deps.jobs
       })
