@@ -8,7 +8,7 @@
 
 Branch Chat P0 is a cloud-deployable, multi-account web application. The product requires server-side authentication, strict account isolation, encrypted model credentials, server-side generation jobs that survive page closes, explicit conversation DAGs with merge semantics, export/import, and an admin model catalog.
 
-The current repository has no application code and the local environment does not include Docker or PostgreSQL. The first delivery must run locally and deploy as a single cloud service with a persistent volume, while keeping the persistence boundary replaceable if multi-instance deployment becomes necessary.
+The initial repository baseline had no application code and the local environment does not include Docker or PostgreSQL. The first delivery must run locally and deploy as a single cloud service with a persistent volume, while keeping the persistence boundary replaceable if multi-instance deployment becomes necessary.
 
 ## Decision
 
@@ -79,6 +79,13 @@ The current repository has no application code and the local environment does no
 - Stop requests set a cancellation flag and abort the upstream request. Retries reuse the same node, revalidate the currently selected model, and reset the answer before streaming the replacement.
 - Provider errors are sanitized before storage or response. Full prompts, answers, and keys are not written to normal logs.
 
+### Cloud synchronization and offline behavior
+
+- Server state is authoritative across devices. Browser queries refetch on window focus and network reconnect even inside the configured stale window, so a refresh or refocus converges on the latest account data.
+- An open thread receives an initial snapshot and snapshots on reconnect through Server-Sent Events, plus live job progress events while generation is active. General realtime collaboration is not required for P0.
+- Offline clients disable server-mutating actions and keep in-page drafts; reconnection leaves submission to the user.
+- Version checks reject stale writes with `409 VERSION_CONFLICT` and a refresh prompt.
+
 ### Exports, backups, and summaries
 
 - Context and subtree Markdown are generated server-side from the same context and graph builders used for previews.
@@ -101,7 +108,7 @@ The current repository has no application code and the local environment does no
 
 - Server unit and integration tests use Vitest and Supertest with temporary SQLite databases and injected fake model/email clients.
 - Web component tests use Vitest, Testing Library, and jsdom.
-- Key flows are verified in a desktop browser with Playwright against a built server and a local mock OpenAI-compatible service.
+- `pnpm validate` runs typecheck, lint, script tests, both test suites, and production builds. Playwright end-to-end tests are not part of the current P0 toolchain.
 
 ## Consequences
 
@@ -109,6 +116,7 @@ The current repository has no application code and the local environment does no
 - Horizontal scaling is not supported by the SQLite deployment mode; multi-instance deployment requires the future PostgreSQL adapter and shared job coordination.
 - In-process jobs are recovered as `interrupted` after a restart, matching the PRD requirement to preserve partial content and allow retry.
 - The context tree and merge model are slightly more complex than a linear transcript, but they make merge semantics, previews, exports, and token budgets consistent.
+- Cross-device consistency relies on focus and reconnect refetches plus active-thread SSE snapshots; a general realtime push channel is deferred.
 
 ## Module Directory Map
 
@@ -116,7 +124,7 @@ The current repository has no application code and the local environment does no
 |---|---|---|
 | `auth` | `apps/server/src/modules/auth` | `apps/web/src/modules/auth` |
 | `accounts` | `apps/server/src/modules/accounts` | `apps/web/src/modules/settings` |
-| `admin` | `apps/server/src/modules/admin` | `apps/web/src/modules/admin` |
+| `admin` | `apps/server/src/modules/model-catalog` + `apps/server/src/modules/api/routes/admin-models.ts` | `apps/web/src/modules/admin` |
 | `model-catalog` | `apps/server/src/modules/model-catalog` | `apps/web/src/modules/models` |
 | `model-config` | `apps/server/src/modules/model-config` | `apps/web/src/modules/models` |
 | `threads` | `apps/server/src/modules/threads` | `apps/web/src/modules/threads` |

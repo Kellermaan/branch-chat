@@ -84,6 +84,14 @@ type ContextEntry =
 5. The job streams tokens from the OpenAI-compatible client, persists partial content, and broadcasts events to SSE subscribers.
 6. On completion, stop, failure, or startup recovery, the node and job transition together in one transaction.
 
+## Cloud Synchronization and Offline Behavior
+
+- The server is authoritative for threads, nodes, generation state, models, and account settings.
+- Browser queries refetch on window focus and network reconnect even when cached data is still inside the stale window. This keeps another device's changes visible after a refresh or refocus without requiring a general realtime channel.
+- An open thread subscribes to Server-Sent Events. The server sends a full snapshot on initial connection and reconnect, streams job progress events, and sends a final snapshot when a job leaves the active state.
+- When the browser is offline, mutating controls are disabled and current in-page drafts are retained. Reconnection does not submit drafts automatically; the user submits them explicitly.
+- Mutations include the client's object version. Stale writes return `409 VERSION_CONFLICT` and prompt the user to refresh instead of overwriting newer server data.
+
 ## Security Boundaries
 
 - User APIs always scope queries by `session.userId`.
@@ -96,4 +104,13 @@ type ContextEntry =
 
 ## Deployment
 
-P0 deployment is a single Node service with a persistent volume mounted at `/data` and `DATABASE_PATH=/data/branch-chat.sqlite`. Required environment variables are documented in `.env.example` and the README. Multi-instance deployment requires the PostgreSQL adapter and a shared job coordinator, which are outside P0.
+P0 deployment is a single Node 22 service with a persistent volume. Build the web and server packages with `pnpm build`, then run the server with `NODE_ENV=production pnpm start`. Express serves the built web assets and `/api/*` from the same origin.
+
+Required production settings are documented in `.env.example` and the README. The key operational constraints are:
+
+- Set `DATABASE_PATH` to a file on the persistent volume, for example `/data/branch-chat.sqlite`.
+- Set `APP_ORIGIN` to the public HTTPS origin, keep `APP_ENCRYPTION_KEY` stable, and use SMTP for email delivery.
+- Terminate TLS at a reverse proxy and forward `X-Forwarded-*` headers; production enables `trust proxy`.
+- Use `/api/health` for liveness checks and back up the persistent volume.
+- Set `WEB_DIST_PATH` only when the built web assets are stored outside the default `apps/web/dist` location.
+- Multi-instance deployment requires the future PostgreSQL adapter and a shared job coordinator, which are outside P0. In-process jobs left active across a restart are marked `interrupted` with partial content retained.
