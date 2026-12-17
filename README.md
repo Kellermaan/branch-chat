@@ -66,6 +66,34 @@ pnpm build
 
 P0 采用单 Node 进程部署：生产模式下 Express 同时提供 `/api/*` 和构建后的 Web 静态资源，SQLite 数据文件放在持久化卷上。P0 不支持多实例水平扩展；多实例需要后续的 PostgreSQL 适配器和共享任务协调机制。
 
+### Docker Compose 部署（可选）
+
+仓库提供多阶段生产镜像和 Compose 配置，适合在已安装 Docker 的单机环境中部署。镜像以非 root 的 `node` 用户运行，将 SQLite 数据持久化到 `/data`，并通过 `/api/health` 做健康检查。
+
+```bash
+cp .env.docker.example .env
+openssl rand -base64 32
+```
+
+将生成的随机值填入 `.env` 的 `APP_ENCRYPTION_KEY`，替换 `ADMIN_EMAIL`、`ADMIN_PASSWORD`、`APP_ORIGIN`、`EMAIL_FROM` 和 `SMTP_*` 等占位配置。`.env` 已被 Git 忽略，请勿提交真实密钥。生产环境应保持 `SESSION_COOKIE_SECURE=true`，并在应用前使用反向代理终止 TLS、转发 `X-Forwarded-*` 请求头。
+
+```bash
+docker compose up -d --build
+docker compose ps
+curl http://localhost:3001/api/health
+docker compose logs -f branch-chat
+```
+
+停止并移除容器（保留数据卷）：
+
+```bash
+docker compose down
+```
+
+`branch-chat-data` 命名卷保存 `/data/branch-chat.sqlite`。除非确认不再需要数据，不要执行 `docker compose down -v`。升级镜像时重新执行 `docker compose up -d --build`；单节点 SQLite 约束不变，不要为同一个数据卷启动多个应用实例。
+
+### 直接 Node 部署
+
 ```bash
 pnpm install --frozen-lockfile
 pnpm build
