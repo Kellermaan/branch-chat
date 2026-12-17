@@ -3,7 +3,7 @@ services:
     build:
       context: .
       dockerfile: Dockerfile
-    image: "branch-chat:${BRANCH_CHAT_VERSION:-latest}"
+    image: "branch-chat:${BRANCH_CHAT_VERSION:-0.1.1}"
     restart: unless-stopped
     init: true
     stop_grace_period: 15s
