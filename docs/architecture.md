@@ -90,6 +90,7 @@ type ContextEntry =
 - Browser queries refetch on window focus and network reconnect even when cached data is still inside the stale window. This keeps another device's changes visible after a refresh or refocus without requiring a general realtime channel.
 - An open thread subscribes to Server-Sent Events. The server sends a full snapshot on initial connection and reconnect, streams job progress events, and sends a final snapshot when a job leaves the active state.
 - Canvas node positions and sizes are browser-local view preferences stored in `localStorage` per thread. They do not modify server conversation data, enter exports or backups, or sync across devices.
+- Current-viewport SVG and PDF export runs entirely in the browser from the current layout and viewport, clips output to the visible canvas area, and never writes server data or changes selection and stored layout preferences.
 - When the browser is offline, mutating controls are disabled and current in-page drafts are retained. Reconnection does not submit drafts automatically; the user submits them explicitly.
 - Mutations include the client's object version. Stale writes return `409 VERSION_CONFLICT` and prompt the user to refresh instead of overwriting newer server data.
 

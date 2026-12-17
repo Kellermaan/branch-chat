@@ -192,7 +192,7 @@ A user starts a long-running generation task on a home computer and closes the p
 
 **Scenario F: Inspect, export, and back up**
 
-Before sending, the user inspects the context and token budget that will enter the model. After completion, the user exports Markdown for the current context or the entire exploration subtree, or asks the model to generate a summary with numbered citations for a selected scope. The user can also export account data JSON as a backup.
+Before sending, the user inspects the context and token budget that will enter the model. After completion, the user exports Markdown for the current context or the entire exploration subtree, or asks the model to generate a summary with numbered citations for a selected scope. The user can also export the current canvas viewport as an SVG vector graphic or vector PDF for documents, reviews, or further editing. The user can also export account data JSON as a backup.
 
 **Scenario G: Choose a model per node**
 
@@ -330,6 +330,7 @@ Product requirements:
 | Context | Token usage, budget warnings, optional cost estimates | Yes |  |
 | Context | Summary nodes and manual context compression |  | Yes |
 | Export | Current-context Markdown, subtree Markdown | Yes |  |
+| Export | Current-viewport vector SVG and vector PDF | Yes |  |
 | Export | Model-generated summaries, account data JSON backup and restore | Yes |  |
 | Management | Rename title, delete node and its subtree | Yes |  |
 | Management | Global search, batch organization, node tags |  | Yes |
@@ -540,6 +541,7 @@ Branch Chat is a cloud-deployable desktop single-page application. Unauthenticat
 - FR-3.8 Nodes can be freely dragged; after selection, drag edges or corners to resize width and height within 180x108 to 560x480. Cards must allocate content space based on actual available width and height, keeping the title and question first; whenever space remains, show the rendered Markdown answer summary and token information, and truncate only when content actually exceeds the boundary instead of hiding content solely because it falls into a lower density tier. Render answer summaries as read-only Markdown with dangerous HTML and scripts sanitized, without showing raw Markdown markers. Manual positions and sizes are stored per thread in the current browser and restored after refresh or reopening; they are not written to server thread data, exports, or account backups, and do not sync across devices.
 - FR-3.9 Support right-clicking a node to open a context menu with "Add child node" and "View details" actions. Only completed nodes can add child nodes; disable the corresponding item for unfinished nodes and explain why. The menu must select the right-clicked node and close when the user clicks outside, clicks an empty canvas area, or presses Escape.
 - FR-3.10 Each edge's source and target endpoints can be dragged independently among the top, right, bottom, and left sides of the corresponding node, and positioned along the current side. Connection handles store both their side and relative position along that side, so edges continue to follow the saved connection point when the node moves or resizes. Dragging a connection handle must not trigger node dragging or canvas panning. Connection handle positions are stored per thread in the current browser and restored after refresh or reopening; they are not written to server thread data, exports, or account backups, and do not sync across devices.
+- FR-3.11 Support exporting the current viewport as an SVG vector graphic or vector PDF. The exported area is strictly clipped to the visible viewport at export time, preserving node positions, sizes, visible content, edge connection sides and ratios, and selected, ancestor, and dimmed visual states; only nodes and edges intersecting the viewport are included, and controls, context menus, and connection handles are excluded. Output filenames use `<thread-title>-当前视野-<YYYY-MM-DD>.svg` or `.pdf`; exporting must not change selection, node layout, or server data.
 
 ### FR-4 Multi-Select and Merge
 
@@ -596,7 +598,7 @@ Branch Chat is a cloud-deployable desktop single-page application. Unauthenticat
   - A summary is an export helper; it is not automatically written to the canvas and does not become a node in the current thread.
 - FR-6.4 **Account data JSON backup**: Contains all threads, nodes, parent-child relationships, source order, titles, statuses, model records, usage, product settings, and personal model configuration metadata of the current account; must not contain any model keys, admin grant relationships, login credentials, or other authentication information.
 - FR-6.5 **Import JSON**: Validate version, field structure, node references, thread ownership, and relationship integrity first, allowing multiple root nodes in one thread; if validation fails, do not modify existing data. After successful validation, show a summary; after user confirmation, replace the current account's workspace data and personal model configuration metadata as a whole; personal model keys must be entered again, while system models and admin grant relationships remain unchanged.
-- FR-6.6 All exported files use recognizable filenames: `<thread-title>-<content-type>-<node-title>-<YYYY-MM-DD>.md` or `.json`; invalid filename characters must be replaced.
+- FR-6.6 Document exports use recognizable filenames: `<thread-title>-<content-type>-<node-title>-<YYYY-MM-DD>.md` or `.json`; current-viewport vector exports follow FR-3.11; invalid filename characters must be replaced.
 - FR-6.7 When the current node is generating, stopped, failed, or interrupted, disable current-context export and summary generation; users can still export completed ancestors or an entire account data backup.
 
 ### FR-7 Node Management
@@ -903,6 +905,7 @@ All shortcuts must yield to text-editing behavior when an input has focus.
 | AC-47 | The application has been built for production and deployed | Open the login page and workspace in a browser, inspect the tab icon, and request the icon asset directly | The browser tab shows the Branch Chat branching-node icon; the icon is served locally by the deployed site and returns successfully without relying on an external CDN; signed-out and signed-in pages show the same icon |
 | AC-48 | A thread canvas already has root node A and the user has an available model | Create root node B through the toolbar's "Add root node" action, continue separately from A and B, delete A, refresh the page, and export or back up and re-import | B appears alongside A with no edge between them, and B's context excludes A and A's branches; deleting A does not affect B; multiple roots and their descendant branches remain intact after refresh, export, and account backup restore |
 | AC-49 | The outline contains a node with child nodes and deeper descendants | Click the node's collapse button, then click its expand button | Collapsing hides only that node's descendants while other root nodes and branches remain visible; expanding restores the descendants; nodes are expanded by default, and the button state and accessible name update with the expanded state |
+| AC-50 | The canvas contains nodes and edges, and the user has panned or zoomed the viewport | Export the current viewport as SVG and PDF separately | Both files open successfully, and nodes, edges, text, and content remain vector rather than bitmap; only visible portions are included and clipped at the viewport edges; positions, sizes, connection sides, ratios, and content visibility match export time; selection and layout remain unchanged before and after export, and server data is unchanged |
 
 ---
 
@@ -915,7 +918,7 @@ The following slices are divided by user-verifiable capabilities and do not cons
 | S1 Accounts, models, and single chain | Registration and login, personal workspace, system/granted/user-owned models, admin grant console, first question, continue question, branching from any node | AC-01 to AC-06, AC-25 to AC-26, and AC-33 to AC-39 pass |
 | S2 Explicit merges | Multi-select, source ordering, common-context preview, independent merge model selection, merge question, nested merges | AC-07 to AC-12 and AC-40 pass |
 | S3 Context and retention | Context preview, budget warnings, Markdown, subtrees, summaries, account backup and restore | AC-13 to AC-21 pass |
-| S4 Cloud reliability and integrity | Outline, cross-device sync, concurrent conflicts, server-side generation, account security, privacy notices, and boundary handling | AC-22 to AC-24, AC-27 to AC-32, AC-41, and AC-43 to AC-49 pass |
+| S4 Cloud reliability and integrity | Outline, current-viewport vector export, cross-device sync, concurrent conflicts, server-side generation, account security, privacy notices, and boundary handling | AC-22 to AC-24, AC-27 to AC-32, AC-41, and AC-43 to AC-50 pass |
 
 ---
 

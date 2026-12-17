@@ -148,7 +148,7 @@ The core model is a directed acyclic conversation graph rather than a linear cha
 | Context and budget | Pre-send preview, sibling branch exclusion, token budget, 70% and 90% warnings, and over-budget blocking |
 | Model selection | System models, administrator-granted models, and user-owned models; independent model selection per node with the actual model recorded |
 | Admin console | Model configuration, system model settings, per-user grants, model enable/disable controls, grant revocation, secret replacement, and operation auditing |
-| Export and backup | Current-context Markdown, subtree Markdown, model summaries, and account JSON backup and restore |
+| Export and backup | Current-viewport vector SVG and PDF, current-context Markdown, subtree Markdown, model summaries, and account JSON backup and restore |
 | Security and privacy | Account data isolation, least-privilege administrator access, server-side encryption of model secrets, and redaction in logs and exports |
 
 ## Key Product Rules
@@ -162,6 +162,7 @@ The core model is a directed acyclic conversation graph rather than a linear cha
 - The admin console must not display user conversation content or user-owned model secrets.
 - Submission is blocked when the context budget exceeds the selected model's available input limit; other node management choices have no additional product restrictions.
 - Node position, size, edge connection side, and connection handle adjustments are stored per thread in the current browser; they do not modify thread data, exports, or account backups, and they are not synchronized across devices.
+- Current-viewport vector exports are generated locally in the browser and clipped to the viewport at export time; they do not change selection, node layout, or cloud data.
 - The current version does not support offline editing. When the network is unavailable, prevent server writes and preserve the current page draft; when the page regains focus, refreshes, or the connection recovers, it reads the latest server data.
 
 ## Documentation
