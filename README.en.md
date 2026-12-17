@@ -131,7 +131,7 @@ Branch Chat is a cloud-deployable, multi-account web application. Each account h
 
 The core model is a directed acyclic conversation graph rather than a linear chat history:
 
-- The first question in a thread is the root node.
+- A canvas can have one or more root nodes, each created directly by a user question.
 - Any completed node can be continued with a new question to create a new branch.
 - The original question and answer of a completed node cannot be modified; only its display title can be changed.
 - Multiple completed branches can be explicitly merged into a new node; merges preserve shared context, each source branch, source order, and nested merge structure.
@@ -142,7 +142,7 @@ The core model is a directed acyclic conversation graph rather than a linear cha
 | Area | Capability |
 |---|---|
 | Accounts and workspaces | Email registration, verification, login, logout, password recovery, account deletion, data export, account isolation, and cloud synchronization |
-| Nodes and generation | First question creates the root node, branching from completed nodes, server-side generation, stop, content retention on failure, and in-place retry |
+| Nodes and generation | Create multiple root nodes, branching from completed nodes, server-side generation, stop, content retention on failure, and in-place retry |
 | Canvas and navigation | Automatic layout, placing new nodes near their parent or sources, node dragging and resizing, edge connection handle dragging across node sides, space-adaptive content with rendered Markdown answers, node context menu, ancestor-chain highlighting, multi-select, box selection, outline view, and node focusing |
 | Explicit merge | At least 2 sources, no upper limit on source count, source ordering, shared context preview, and nested merges |
 | Context and budget | Pre-send preview, sibling branch exclusion, token budget, 70% and 90% warnings, and over-budget blocking |
@@ -154,6 +154,7 @@ The core model is a directed acyclic conversation graph rather than a linear cha
 ## Key Product Rules
 
 - Users decide how nodes branch, merge, sort, and delete; the system does not impose an upper limit on source count or automatically remove user-selected nodes.
+- A canvas can contain multiple independent root nodes; different roots have no edge between them and do not inherit each other's context.
 - Deleting a non-leaf node clearly warns about the subtree that will also be deleted and requires user confirmation before execution.
 - Model switching affects only new nodes and never rewrites completed nodes; each node stores the actual model and source used.
 - After an administrator revokes a model grant or disables a model, historical nodes remain readable and exportable, while new calls must select a currently available model.

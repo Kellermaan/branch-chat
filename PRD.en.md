@@ -19,7 +19,7 @@ This version first resolves product rules that were conflicting or unclear in ea
 
 | Topic | v0.6 Decision |
 |---|---|
-| Root node | The first question in a thread is the root node; no invisible placeholder root is created |
+| Root node | A thread may have one or more root nodes; root nodes are created directly by user questions, and no invisible placeholder root is created |
 | Node management control | Users decide how nodes branch, merge, are ordered, and are deleted. The system imposes no upper limit on the number of sources, does not automatically remove user-selected nodes, and does not decide which paths to keep; it only validates semantics, data validity, and technical boundaries |
 | Model sources | Users can freely choose among three types of available models: system-provided, admin-granted per user, and user-owned; admins can configure models and set their availability scope in the admin console |
 | Per-node model | Each normal question or merge independently selects a model; the node records the model actually used, and switching models does not modify completed nodes |
@@ -212,10 +212,10 @@ An administrator configures a model in the admin console and grants it only to U
 |---|---|
 | Account | A user's sign-in identity that owns one isolated personal workspace; the current version provides no sharing between accounts |
 | Personal workspace | All threads, nodes, personal model configurations, and data settings owned by an account; different accounts are strictly isolated |
-| Thread | An independent canvas in a personal workspace, containing one root node and multiple conversation nodes connected by parent-child relationships |
+| Thread | An independent canvas in a personal workspace, containing one or more root nodes and multiple conversation nodes connected by parent-child relationships |
 | Node | One question and its answer; the basic unit of the canvas and exports |
 | Parent / Child node | The completed node a new node is based on is the parent; the new node is the child |
-| Root node | The first question in a thread, with no parent; a thread allows only one root |
+| Root node | A question node with no parent; a thread may contain one or more root nodes, and different roots have no edge between them and do not inherit each other's context |
 | Branch | A new path formed by continuing from a node to create a child; the same parent can have multiple children |
 | Ancestor set | All nodes reachable by following parent relationships upward from a node, excluding the node itself |
 | Merge node | A node with at least two completed nodes as sources and a new question; there is no fixed upper limit on source count |
@@ -319,7 +319,7 @@ Product requirements:
 | Canvas | Automatic layout, ancestor-chain highlight, multi-select, box selection | Yes |  |
 | Canvas | Outline view and node navigation | Yes |  |
 | Canvas | Free node dragging, drag resizing, space-adaptive content, and node context menu | Yes |  |
-| Conversation | First question creates root, continue from any completed node | Yes |  |
+| Conversation | Create multiple root nodes, continue from any completed node | Yes |  |
 | Conversation | Streaming answers, stop, partial retention on failure, in-place retry | Yes |  |
 | Conversation | Read-only Markdown rendering and raw-text copy | Yes |  |
 | Conversation | Edit completed Q&A, regenerate completed answers |  | Yes |
@@ -421,6 +421,7 @@ Branch Chat is a cloud-deployable desktop single-page application. Unauthenticat
 - **Currently selected model unavailable**: Keep the question draft, indicate that the model was disabled or the grant was revoked, and require selecting a currently available model before submission.
 - **Configured but no threads**: Show the empty-thread entry and allow entering the first question directly.
 - **Thread exists but has no nodes**: Show the question input in the center of the canvas; submitting creates the root node.
+- **Thread exists and already has nodes**: The canvas toolbar provides an "Add root node" action; the new root has no parent-child or source relationship with existing nodes, and contexts do not inherit from each other.
 - **Offline or service unavailable**: Show a clear status, block actions requiring server writes, keep the current page draft, and allow retry after reconnecting.
 - **Current node incomplete**: Disable actions that depend on complete context, such as continue, merge, export current context, and generate summary, and explain why.
 - **No node selected**: Collapse the inspector; no context-related actions are available.
@@ -446,6 +447,7 @@ Branch Chat is a cloud-deployable desktop single-page application. Unauthenticat
 4. A child node appears immediately and begins generating; selection of other nodes is unaffected.
 5. The user can switch to another node or thread or close the page; server-side generation continues, and the latest progress appears after reopening.
 6. To explore another path, the user returns to the same parent and continues again, forming a sibling branch.
+7. To start a topic unrelated to the existing conversation on the same canvas, the user clicks "Add root node" and submits a question, creating an independent root with no parent-child or source relationship to existing nodes.
 
 ### 8.3 Merge Multiple Branches
 
@@ -502,7 +504,7 @@ Branch Chat is a cloud-deployable desktop single-page application. Unauthenticat
 
 - FR-1.1 On first visit, unauthenticated users must register and sign in; after signing in, if no models are available, guide the user to add a user-owned model or view admin grant status, and allow skipping configuration to import or browse existing data.
 - FR-1.2 Each account owns an isolated personal workspace in which multiple threads can be created; each thread is an independent canvas, and nodes and context are not shared across threads.
-- FR-1.3 New threads are empty by default and titled "New thread"; after the first question completes, if the user has not renamed it manually, automatically change the title to truncated first-question text.
+- FR-1.3 New threads are empty by default and titled "New thread"; after the first root node completes, if the user has not renamed it manually, automatically change the title to that root's truncated question text; later root nodes do not overwrite the title.
 - FR-1.4 Users can rename, switch, and delete threads; before deletion, stop any generation tasks in the thread, show the node count, and require confirmation.
 - FR-1.5 The thread sidebar shows last-updated time, node count, and generation status; default sorting is by last-updated time descending.
 - FR-1.6 Switching threads does not interrupt generation in the original thread; the original thread shows active status in the sidebar.
@@ -512,7 +514,7 @@ Branch Chat is a cloud-deployable desktop single-page application. Unauthenticat
 
 ### FR-2 Nodes and Generation
 
-- FR-2.1 The first question in an empty thread creates the root node; no invisible placeholder node is created.
+- FR-2.1 The first question in an empty thread creates the root node; a thread that already has nodes can also add independent root nodes; no invisible placeholder node is created.
 - FR-2.2 Only completed nodes can serve as parents for continuing questions. Any completed node can have multiple children.
 - FR-2.3 Users can start a continuing question through node actions, by pressing Enter after selection, or from the inspector input; before submission, the user can select the model for this request from currently available models.
 - FR-2.4 After submission, immediately create a child node, record the selected model, and enter generating status; stream the answer as generation progresses.
@@ -593,7 +595,7 @@ Branch Chat is a cloud-deployable desktop single-page application. Unauthenticat
   - When generating a summary, send only conversation nodes, source structure, and stable numbering; do not send file metadata such as export time.
   - A summary is an export helper; it is not automatically written to the canvas and does not become a node in the current thread.
 - FR-6.4 **Account data JSON backup**: Contains all threads, nodes, parent-child relationships, source order, titles, statuses, model records, usage, product settings, and personal model configuration metadata of the current account; must not contain any model keys, admin grant relationships, login credentials, or other authentication information.
-- FR-6.5 **Import JSON**: Validate version, field structure, node references, thread ownership, root uniqueness, and relationship integrity first; if validation fails, do not modify existing data. After successful validation, show a summary; after user confirmation, replace the current account's workspace data and personal model configuration metadata as a whole; personal model keys must be entered again, while system models and admin grant relationships remain unchanged.
+- FR-6.5 **Import JSON**: Validate version, field structure, node references, thread ownership, and relationship integrity first, allowing multiple root nodes in one thread; if validation fails, do not modify existing data. After successful validation, show a summary; after user confirmation, replace the current account's workspace data and personal model configuration metadata as a whole; personal model keys must be entered again, while system models and admin grant relationships remain unchanged.
 - FR-6.6 All exported files use recognizable filenames: `<thread-title>-<content-type>-<node-title>-<YYYY-MM-DD>.md` or `.json`; invalid filename characters must be replaced.
 - FR-6.7 When the current node is generating, stopped, failed, or interrupted, disable current-context export and summary generation; users can still export completed ancestors or an entire account data backup.
 
@@ -602,7 +604,7 @@ Branch Chat is a cloud-deployable desktop single-page application. Unauthenticat
 - FR-7.1 Users can modify node titles, limited to 1 to 24 characters; default titles are generated by truncating the question, and title changes do not modify the original question.
 - FR-7.2 Users can delete any node. When deleting a non-leaf node, the system must explicitly show the number and scope of descendants that will also be deleted and require confirmation; after confirmation, delete the node and its subtree. The system must not disable deletion merely because a node has children.
 - FR-7.3 Show confirmation before deletion, including node title, descendant count, and whether long answers are included; after deletion, remove the target node, its subtree, and connected relationships; the current version provides no undo.
-- FR-7.4 The root node can be deleted; when descendants exist, confirm according to subtree deletion rules, and the thread returns to an empty state after deletion.
+- FR-7.4 A root node can be deleted; when descendants exist, confirm according to subtree deletion rules. Deleting one root does not affect other roots in the same thread; the thread returns to an empty state only when no nodes remain.
 - FR-7.5 A generating node must be stopped before deletion; stopped, failed, or interrupted nodes can be deleted directly.
 - FR-7.6 Original questions and answers of completed nodes cannot be edited; the UI must not provide misleading "Edit question" or "Regenerate" entries.
 
@@ -771,8 +773,8 @@ All shortcuts must yield to text-editing behavior when an input has focus.
 
 | ID | Invariant |
 |---|---|
-| INV-1 | A thread has exactly one root node; an empty thread may have no nodes |
-| INV-2 | A normal node has 0 or 1 parents; 0 is allowed only for the root node |
+| INV-1 | A thread may have one or more root nodes; an empty thread may have no nodes |
+| INV-2 | A normal node has 0 or 1 parents; 0 means it is a root node |
 | INV-3 | A merge node has at least 2 sources and no fixed upper limit; the system must not automatically remove or rewrite user-selected sources |
 | INV-4 | Parent-child relationships cannot form cycles, and all sources must belong to the same thread |
 | INV-5 | Only completed nodes can become parents, merge sources, or export targets |
@@ -899,6 +901,7 @@ All shortcuts must yield to text-editing behavior when an input has focus.
 | AC-45 | The canvas contains existing nodes and the parent node was manually moved or resized | Right-click the completed parent node and add a child node | The new child node appears near the right side of its parent and is vertically aligned with the parent without overlapping existing nodes; existing nodes keep their positions and sizes; the parent-child edge is visible without a long manual drag |
 | AC-46 | A node answer contains Markdown syntax such as headings, bold text, lists, and code blocks | View the node card on the canvas and resize the node | The card renders read-only Markdown without showing raw Markdown markers, and dangerous HTML or scripts do not execute; content is truncated to the available height when space is insufficient and reveals more rendered content when the node is enlarged |
 | AC-47 | The application has been built for production and deployed | Open the login page and workspace in a browser, inspect the tab icon, and request the icon asset directly | The browser tab shows the Branch Chat branching-node icon; the icon is served locally by the deployed site and returns successfully without relying on an external CDN; signed-out and signed-in pages show the same icon |
+| AC-48 | A thread canvas already has root node A and the user has an available model | Create root node B through the toolbar's "Add root node" action, continue separately from A and B, delete A, refresh the page, and export or back up and re-import | B appears alongside A with no edge between them, and B's context excludes A and A's branches; deleting A does not affect B; multiple roots and their descendant branches remain intact after refresh, export, and account backup restore |
 
 ---
 
@@ -911,7 +914,7 @@ The following slices are divided by user-verifiable capabilities and do not cons
 | S1 Accounts, models, and single chain | Registration and login, personal workspace, system/granted/user-owned models, admin grant console, first question, continue question, branching from any node | AC-01 to AC-06, AC-25 to AC-26, and AC-33 to AC-39 pass |
 | S2 Explicit merges | Multi-select, source ordering, common-context preview, independent merge model selection, merge question, nested merges | AC-07 to AC-12 and AC-40 pass |
 | S3 Context and retention | Context preview, budget warnings, Markdown, subtrees, summaries, account backup and restore | AC-13 to AC-21 pass |
-| S4 Cloud reliability and integrity | Outline, cross-device sync, concurrent conflicts, server-side generation, account security, privacy notices, and boundary handling | AC-22 to AC-24, AC-27 to AC-32, AC-41, and AC-43 to AC-47 pass |
+| S4 Cloud reliability and integrity | Outline, cross-device sync, concurrent conflicts, server-side generation, account security, privacy notices, and boundary handling | AC-22 to AC-24, AC-27 to AC-32, AC-41, and AC-43 to AC-48 pass |
 
 ---
 
