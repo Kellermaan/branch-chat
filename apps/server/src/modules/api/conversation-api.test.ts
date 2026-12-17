@@ -58,7 +58,11 @@ function createTestApp() {
   const modelConfig = new ModelConfigService(db, config, auth, modelCatalog, modelClient);
   const threads = new ThreadService(db);
   const context = new ContextService(db, modelCatalog);
-  const jobs = new GenerationJobManager(db, modelClient);
+  const jobs = new GenerationJobManager(db, modelClient, {
+    hooks: {
+      onRootCompleted: (threadId, question) => threads.renameDefaultTitleIfNeeded(threadId, question)
+    }
+  });
   const conversation = new ConversationService(db, modelCatalog, context, jobs);
   const app = createApp({
     db,
@@ -191,6 +195,42 @@ describe('conversation API', () => {
     expect(deleted.status).toBe(200);
     expect(deleted.body.deletedNodeCount).toBe(2);
     expect(threads.getThread(a.user.id, thread.id).nodes).toEqual([]);
+  });
+
+  it('creates multiple root nodes in one thread through the API', async () => {
+    const { app, auth, modelCatalog, threads } = createTestApp();
+    const model = await createSystemModel(auth, modelCatalog);
+    await registerVerified(auth, 'multiroots@example.com');
+    const a = await loginAgent(app, 'multiroots@example.com');
+    const thread = threads.createThread(a.user.id, {});
+    const modelRef = { id: model.modelId, source: 'system' as const };
+
+    const first = await a.agent
+      .post(`/api/threads/${thread.id}/nodes`)
+      .set('X-CSRF-Token', a.csrfToken)
+      .send({ parentId: null, question: 'First root question', model: modelRef });
+    expect(first.status).toBe(201);
+    expect(first.body.node.parentId).toBeNull();
+    await waitFor(() => {
+      const detail = threads.getThread(a.user.id, thread.id);
+      return detail.nodes.find((node) => node.id === first.body.node.id)?.status === 'completed';
+    });
+
+    const second = await a.agent
+      .post(`/api/threads/${thread.id}/nodes`)
+      .set('X-CSRF-Token', a.csrfToken)
+      .send({ parentId: null, question: 'Second root question', model: modelRef });
+    expect(second.status).toBe(201);
+    expect(second.body.node.parentId).toBeNull();
+
+    await waitFor(() => {
+      const detail = threads.getThread(a.user.id, thread.id);
+      return detail.nodes.length === 2 && detail.nodes.every((node) => node.status === 'completed');
+    });
+
+    const detail = threads.getThread(a.user.id, thread.id);
+    expect(detail.nodes.map((node) => node.parentId)).toEqual([null, null]);
+    expect(detail.thread.title).toBe('First root question');
   });
 
   it('requires CSRF and rejects cross-account node mutations', async () => {
