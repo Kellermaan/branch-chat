@@ -8,7 +8,7 @@ A cloud AI conversation canvas for deep exploration. Users can continue branchin
 
 - Product requirements: complete, currently at [PRD v0.6.0](./PRD.en.md)
 - Release version: [v0.1.2](./CHANGELOG.md) (adaptive node content and richer canvas interactions)
-- Engineering implementation: P0 features, automated tests, production build, and the cloud single-node deployment baseline are complete
+- Engineering implementation: core features, automated tests, production build, and the cloud single-node deployment baseline are complete
 - Architecture decision: [ADR-0001](./docs/adr/0001-architecture.md)
 - Architecture overview: [docs/architecture.md](./docs/architecture.md)
 - Engineering standards: [AGENTS.en.md](./AGENTS.en.md)
@@ -66,7 +66,7 @@ pnpm build
 
 ## Cloud Deployment
 
-P0 uses a single Node process deployment: in production mode, Express serves both `/api/*` and the built Web static assets, and the SQLite data file is stored on a persistent volume. P0 does not support horizontal scaling across multiple instances; multi-instance support requires a future PostgreSQL adapter and shared job coordination mechanism.
+The current version uses a single Node process deployment: in production mode, Express serves both `/api/*` and the built Web static assets, and the SQLite data file is stored on a persistent volume. The current version does not support horizontal scaling across multiple instances; multi-instance support requires a future PostgreSQL adapter and shared job coordination mechanism.
 
 ### Docker Compose Deployment (Optional)
 
@@ -137,7 +137,7 @@ The core model is a directed acyclic conversation graph rather than a linear cha
 - Multiple completed branches can be explicitly merged into a new node; merges preserve shared context, each source branch, source order, and nested merge structure.
 - Only completed nodes can be used as parent nodes, merge sources, or export targets.
 
-## P0 Core Capabilities
+## Core Capabilities
 
 | Area | Capability |
 |---|---|
@@ -161,7 +161,7 @@ The core model is a directed acyclic conversation graph rather than a linear cha
 - The admin console must not display user conversation content or user-owned model secrets.
 - Submission is blocked when the context budget exceeds the selected model's available input limit; other node management choices have no additional product restrictions.
 - Node position, size, edge connection side, and connection handle adjustments are stored per thread in the current browser; they do not modify thread data, exports, or account backups, and they are not synchronized across devices.
-- P0 does not support offline editing. When the network is unavailable, prevent server writes and preserve the current page draft; when the page regains focus, refreshes, or the connection recovers, it reads the latest server data.
+- The current version does not support offline editing. When the network is unavailable, prevent server writes and preserve the current page draft; when the page regains focus, refreshes, or the connection recovers, it reads the latest server data.
 
 ## Documentation
 
@@ -171,7 +171,7 @@ The core model is a directed acyclic conversation graph rather than a linear cha
 - [docs/adr/0001-architecture.md](./docs/adr/0001-architecture.md): cloud multi-account architecture decision and module directory mapping
 - [.env.example](./.env.example): development and production environment variable examples
 
-## Not Included in P0
+## Not Included
 
 - Team spaces, real-time multi-user collaboration, comments, and shared read-only links
 - Real-time push, offline editing, OAuth/SSO, operations admin consoles beyond model configuration and grants, and detailed audit logs

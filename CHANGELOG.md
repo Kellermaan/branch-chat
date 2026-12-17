@@ -52,7 +52,7 @@ Adds configurable canvas node layouts, optional Docker Compose deployment, and E
 
 ## [0.1.0] - 2026-12-16
 
-First P0 release of the cloud-deployable multi-account Branch Chat web application.
+First release of the cloud-deployable multi-account Branch Chat web application.
 
 ### Highlights
 
@@ -70,5 +70,5 @@ First P0 release of the cloud-deployable multi-account Branch Chat web applicati
 
 ### Notes
 
-- P0 is a single-node deployment and does not support horizontal multi-instance scaling.
+- The deployment is single-node and does not support horizontal multi-instance scaling.
 - Development email preview and private model URL settings are forced off in production.

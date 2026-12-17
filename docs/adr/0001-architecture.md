@@ -2,11 +2,11 @@
 
 - Status: Accepted
 - Date: 2026-12-16
-- Scope: Branch Chat P0
+- Scope: Branch Chat
 
 ## Context
 
-Branch Chat P0 is a cloud-deployable, multi-account web application. The product requires server-side authentication, strict account isolation, encrypted model credentials, server-side generation jobs that survive page closes, explicit conversation DAGs with merge semantics, export/import, and an admin model catalog.
+Branch Chat is a cloud-deployable, multi-account web application. The product requires server-side authentication, strict account isolation, encrypted model credentials, server-side generation jobs that survive page closes, explicit conversation DAGs with merge semantics, export/import, and an admin model catalog.
 
 The initial repository baseline had no application code and the local environment does not include Docker or PostgreSQL. The first delivery must run locally and deploy as a single cloud service with a persistent volume, while keeping the persistence boundary replaceable if multi-instance deployment becomes necessary.
 
@@ -25,10 +25,10 @@ The initial repository baseline had no application code and the local environmen
 
 ### Persistence
 
-- Use SQLite through `better-sqlite3` for P0.
+- Use SQLite through `better-sqlite3` for the current single-node deployment.
 - Use versioned SQL migrations applied transactionally at startup.
 - Store timestamps as ISO-8601 UTC strings.
-- Use a single-node deployment with a persistent data volume for P0. The repository boundary and SQL schema are designed so a PostgreSQL adapter can replace SQLite later without changing product contracts.
+- Use a single-node deployment with a persistent data volume. The repository boundary and SQL schema are designed so a PostgreSQL adapter can replace SQLite later without changing product contracts.
 - Do not require Docker or PostgreSQL to run locally.
 
 ### Authentication and account isolation
@@ -67,7 +67,7 @@ The initial repository baseline had no application code and the local environmen
 - Build context from the DAG, not from a flattened transcript.
 - Represent context as a tree of normal-node and merge-node entries. Common ancestors appear once, source groups preserve user order, and nested merge groups remain nested.
 - Number nodes in traversal order for preview, Markdown export, and summary citations. Node IDs, timestamps, selection state, and UI metadata never enter model prompts.
-- Estimate tokens deterministically for P0: CJK characters count as one token, other non-whitespace characters are divided by four, plus per-message overhead. Label estimates as estimates; prefer provider-returned usage when available.
+- Estimate tokens deterministically: CJK characters count as one token, other non-whitespace characters are divided by four, plus per-message overhead. Label estimates as estimates; prefer provider-returned usage when available.
 - Available input budget is `contextWindow - maxOutput`. Budget status is normal below 70%, warning from 70% to below 90%, danger from 90% through 100%, and blocked above 100%.
 - The server recomputes context and budget on submit. Client preview is explanatory, not authoritative.
 
@@ -83,7 +83,7 @@ The initial repository baseline had no application code and the local environmen
 ### Cloud synchronization and offline behavior
 
 - Server state is authoritative across devices. Browser queries refetch on window focus and network reconnect even inside the configured stale window, so a refresh or refocus converges on the latest account data.
-- An open thread receives an initial snapshot and snapshots on reconnect through Server-Sent Events, plus live job progress events while generation is active. General realtime collaboration is not required for P0.
+- An open thread receives an initial snapshot and snapshots on reconnect through Server-Sent Events, plus live job progress events while generation is active. General realtime collaboration is not required.
 - Offline clients disable server-mutating actions and keep in-page drafts; reconnection leaves submission to the user.
 - Version checks reject stale writes with `409 VERSION_CONFLICT` and a refresh prompt.
 
@@ -109,11 +109,11 @@ The initial repository baseline had no application code and the local environmen
 
 - Server unit and integration tests use Vitest and Supertest with temporary SQLite databases and injected fake model/email clients.
 - Web component tests use Vitest, Testing Library, and jsdom.
-- `pnpm validate` runs typecheck, lint, script tests, both test suites, and production builds. Playwright end-to-end tests are not part of the current P0 toolchain.
+- `pnpm validate` runs typecheck, lint, script tests, both test suites, and production builds. Playwright end-to-end tests are not part of the current toolchain.
 
 ## Consequences
 
-- P0 can run locally without Docker and deploy either directly on Node 22 or through the optional multi-stage container image with a persistent SQLite volume.
+- The application can run locally without Docker and deploy either directly on Node 22 or through the optional multi-stage container image with a persistent SQLite volume.
 - Horizontal scaling is not supported by the SQLite deployment mode; multi-instance deployment requires the future PostgreSQL adapter and shared job coordination.
 - In-process jobs are recovered as `interrupted` after a restart, matching the PRD requirement to preserve partial content and allow retry.
 - The context tree and merge model are slightly more complex than a linear transcript, but they make merge semantics, previews, exports, and token budgets consistent.

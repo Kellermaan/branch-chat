@@ -187,7 +187,7 @@ Good example:
 feat(api): scope thread queries to the authenticated account
 
 Why:
-- P0 accounts must isolate personal workspaces on the server instead of relying on hidden UI.
+- Accounts must isolate personal workspaces on the server instead of relying on hidden UI.
 - Authentication alone does not prevent access to another account's thread by object ID.
 
 What:

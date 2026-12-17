@@ -1,6 +1,6 @@
 # Branch Chat Architecture
 
-This document maps the P0 architecture to the repository and to the engineering rules in [AGENTS.md](../AGENTS.md). Product behavior remains defined by [PRD.md](../PRD.md).
+This document maps the application architecture to the repository and to the engineering rules in [AGENTS.md](../AGENTS.md). Product behavior remains defined by [PRD.md](../PRD.md).
 
 ## Runtime Topology
 
@@ -105,7 +105,7 @@ type ContextEntry =
 
 ## Deployment
 
-P0 deployment is a single Node 22 service with a persistent volume. Build the web and server packages with `pnpm build`, then run the server with `NODE_ENV=production pnpm start`, or build and run the optional multi-stage image defined by `Dockerfile` and `compose.yaml`. Express serves the built web assets and `/api/*` from the same origin.
+The current deployment is a single Node 22 service with a persistent volume. Build the web and server packages with `pnpm build`, then run the server with `NODE_ENV=production pnpm start`, or build and run the optional multi-stage image defined by `Dockerfile` and `compose.yaml`. Express serves the built web assets and `/api/*` from the same origin.
 
 The Docker image builds the web and server packages, installs only the server production dependencies, runs as the non-root `node` user, exposes port 3001, and checks `/api/health`. Compose requires the production environment values and mounts the named `branch-chat-data` volume at `/data`. Docker remains optional for local development and does not change the single-node SQLite constraints below.
 
@@ -116,4 +116,4 @@ Required production settings are documented in `.env.example` and the README. Th
 - Terminate TLS at a reverse proxy and forward `X-Forwarded-*` headers; production enables `trust proxy`.
 - Use `/api/health` for liveness checks and back up the persistent volume.
 - Set `WEB_DIST_PATH` only when the built web assets are stored outside the default `apps/web/dist` location.
-- Multi-instance deployment requires the future PostgreSQL adapter and a shared job coordinator, which are outside P0. In-process jobs left active across a restart are marked `interrupted` with partial content retained.
+- Multi-instance deployment requires the future PostgreSQL adapter and a shared job coordinator, which are outside the current scope. In-process jobs left active across a restart are marked `interrupted` with partial content retained.

@@ -7,7 +7,6 @@
 | Product form | Cloud-deployable multi-account web application |
 | Document version | v0.6.0 |
 | Updated | 2026-12-16 |
-| Scope | P0 |
 | Status | Pending product review |
 | Data ownership | Each account owns an isolated personal workspace; data is stored in the cloud and synchronized across devices |
 | Scope of this document | Defines product goals, experience, rules, and acceptance criteria only; does not lock engineering implementation |
@@ -85,13 +84,13 @@ Conversations naturally form a graph instead of always being a single line movin
 4. **Inspectable before sending, trustworthy after sending**: Before a costly or complex call, users can see the context composition, order, and budget.
 5. **Cloud sync and portability matter equally**: Accounts let users continue exploring across devices, while import and export remain first-class capabilities so data is not locked into one deployment.
 6. **Free model choice with clear credential boundaries**: Users can choose system models, admin-granted models, or their own models; credentials are isolated by source, and admins cannot read user-owned model keys through the admin console.
-7. **The graph must be readable while allowing view adjustments**: P0 uses automatic layout to keep relationships clear, while allowing users to drag nodes, resize nodes, and show summaries based on actual available space; adding new nodes does not overwrite existing manual layout.
+7. **The graph must be readable while allowing view adjustments**: The canvas uses automatic layout by default to keep relationships clear, while allowing users to drag nodes, resize nodes, and show summaries based on actual available space; adding new nodes does not overwrite existing manual layout.
 
 ---
 
 ## 3. Goals and Non-Goals
 
-### 3.1 P0 Goals
+### 3.1 Product Goals
 
 | ID | Product goal | Verifiable result |
 |---|---|---|
@@ -105,7 +104,7 @@ Conversations naturally form a graph instead of always being a single line movin
 
 ### 3.2 Success Criteria
 
-Because P0 does not collect remote behavioral data by default, task completion and usability testing are the success criteria:
+Because the current version does not collect remote behavioral data by default, task completion and usability testing are the success criteria:
 
 - After obtaining at least one available model, a new user can send a first question and branch from a node without reading documentation.
 - Users can use different models at different nodes in the same thread and always see the actual model used by each node.
@@ -122,7 +121,7 @@ Because P0 does not collect remote behavioral data by default, task completion a
 
 ### 3.3 Non-Goals
 
-P0 explicitly does not include:
+The current version explicitly does not include:
 
 - Team spaces, multi-user collaboration, comments, real-time sharing, or fine-grained permissions
 - Agent autonomous execution, tool calls, or web search
@@ -135,7 +134,7 @@ P0 explicitly does not include:
 - Custom system prompts or automatic model routing
 - Third-party product analytics or advertising tracking
 - Offline editing or new conversations created while disconnected
-- P0 provides model configuration and user-grant administration, but no other operations admin console, billing system, or model quota settlement
+- Operations admin consoles beyond model configuration and user-grant administration, billing systems, or model quota settlement
 
 ---
 
@@ -155,7 +154,7 @@ Typical characteristics:
 
 **Deployment administrators**: Responsible for configuring system models, granting models to specific users, enabling or disabling models, and revoking grants; they do not participate in managing normal users' conversation content.
 
-**Users not suitable for P0**: Users who only need ordinary chat, users whose deployment provides no available system model and who do not want to configure their own model, and scenarios that require team co-editing or automatic web research.
+**Users not suitable for the current product**: Users who only need ordinary chat, users whose deployment provides no available system model and who do not want to configure their own model, and scenarios that require team co-editing or automatic web research.
 
 ### 4.2 Jobs To Be Done
 
@@ -211,7 +210,7 @@ An administrator configures a model in the admin console and grants it only to U
 
 | Term | Definition |
 |---|---|
-| Account | A user's sign-in identity that owns one isolated personal workspace; P0 provides no sharing between accounts |
+| Account | A user's sign-in identity that owns one isolated personal workspace; the current version provides no sharing between accounts |
 | Personal workspace | All threads, nodes, personal model configurations, and data settings owned by an account; different accounts are strictly isolated |
 | Thread | An independent canvas in a personal workspace, containing one root node and multiple conversation nodes connected by parent-child relationships |
 | Node | One question and its answer; the basic unit of the canvas and exports |
@@ -264,7 +263,7 @@ Merge question
 
 Product requirements:
 
-- A merge node must carry a new question; P0 does not support "aggregate only, no question" merges.
+- A merge node must carry a new question; the current version does not support "aggregate only, no question" merges.
 - A merge requires at least two sources; there is no fixed upper limit, and users decide how many paths to add or remove.
 - When selected sources have ancestor-descendant relationships, the system must indicate the containment and explain that the context will not be expanded twice, but must not automatically remove or rewrite the user's selection; the user decides what to keep or remove.
 - Common context appears before source contexts; sources are read in the order confirmed by the user in the merge panel.
@@ -285,11 +284,11 @@ Product requirements:
 
 - Each account owns one isolated personal workspace; threads, nodes, titles, personal model configurations, and usage all belong to that account.
 - Cloud data is the authoritative copy. The same account signed in on different browsers or devices sees the same thread and node data.
-- P0 supports cross-device synchronization, not real-time multi-user collaboration, and does not support sharing threads between accounts.
+- The current version supports cross-device synchronization, not real-time multi-user collaboration, and does not support sharing threads between accounts.
 - Normal editing follows a "last valid write wins" interaction expectation, but clients must not silently overwrite newer server changes with stale state; on conflict, prompt the user to refresh and retry.
 - Generation jobs run server-side. Closing the page, switching threads, or changing devices does not cancel the task; users can view progress, stop tasks, and read results on any device.
 - If a service failure prevents a job from continuing, the node enters "interrupted" or "generation failed", retains generated content, and allows in-place retry.
-- P0 does not provide offline editing. When the network is unavailable, the UI clearly shows offline status and blocks actions that would modify server state; entered drafts may be kept in the current page and submitted by the user after connectivity returns.
+- The current version does not provide offline editing. When the network is unavailable, the UI clearly shows offline status and blocks actions that would modify server state; entered drafts may be kept in the current page and submitted by the user after connectivity returns.
 
 ### 5.6 Model Sources, Grants, and Selection Semantics
 
@@ -301,13 +300,13 @@ Product requirements:
 - If a model is disabled or a grant is revoked during generation, the in-flight call completes with the model configuration from when it started; the model can no longer be used for new nodes. Retrying an unfinished node requires selecting a currently available model.
 - Keys for system models and admin-granted models are managed by the server; keys for user-owned models are managed by that user. Both types are encrypted at rest and never echoed, and the admin console must not display or read user-owned model keys.
 - When a user has no available models, they can still browse, organize, import, and export data, but cannot start generation; they can add a user-owned model or wait for an admin grant.
-- P0 uses manual model selection and does not provide automatic model routing or model quota settlement.
+- The current version uses manual model selection and does not provide automatic model routing or model quota settlement.
 
 ---
 
 ## 6. Scope and Priority
 
-| Module | Capability | P0 | P1 |
+| Module | Capability | Current version | Later version |
 |---|---|---:|---:|
 | Accounts | Email registration, email verification, login, logout, password recovery | Yes |  |
 | Accounts | Personal workspace, account isolation, cross-device cloud sync | Yes |  |
@@ -339,7 +338,7 @@ Product requirements:
 | Models | Per-node model selection, node actual-model record, connection test | Yes |  |
 | Models | Admin model configuration, enable/disable, per-user grants and revocation | Yes |  |
 | Models | Automatic model routing, model quotas, and billing |  | Yes |
-| Extensions | Cross-thread references, team collaboration, real-time multi-user sync, native mobile apps |  | Later |
+| Extensions | Cross-thread references, team collaboration, real-time multi-user sync, native mobile apps |  | Yes |
 
 ---
 
@@ -347,7 +346,7 @@ Product requirements:
 
 ### 7.1 Main Interface
 
-P0 is a cloud-deployable desktop single-page application. Unauthenticated users enter the account flow; after signing in, the canvas is primary and other panels open around the current context:
+Branch Chat is a cloud-deployable desktop single-page application. Unauthenticated users enter the account flow; after signing in, the canvas is primary and other panels open around the current context:
 
 ```text
 +----------------------------------------------------------------------+
@@ -485,7 +484,7 @@ P0 is a cloud-deployable desktop single-page application. Unauthenticated users 
 2. After opening a thread, server-completed or in-progress tasks are shown with their latest status.
 3. The user can view progress, stop tasks, continue asking, or export results.
 4. If two devices modify the same object concurrently and one uses stale state, the server rejects silent overwrite and the UI prompts the user to refresh and retry.
-5. P0 does not provide real-time multi-user collaboration; other accounts cannot view or join the workspace.
+5. The current version does not provide real-time multi-user collaboration; other accounts cannot view or join the workspace.
 
 ### 8.8 Admin Model Configuration and Grants
 
@@ -577,7 +576,7 @@ P0 is a cloud-deployable desktop single-page application. Unauthenticated users 
 - FR-5.7 After generation completes, prefer actual token usage returned by the model service; when unavailable, show estimates and clearly label them.
 - FR-5.8 Pricing for user-owned models is entered by the user; pricing for system models and admin-granted models is configured by administrators and shown to eligible users; when pricing is configured, estimated cost may be shown; otherwise show only tokens, not amounts. Actual billing is determined by the model provider.
 - FR-5.9 Text sent to the model contains only stable conversation content, source structure, and the current question; timestamps, random identifiers, selection state, or other UI state must not be injected.
-- FR-5.10 Global system instructions are fixed in P0 and not user-editable; branch sources and merge relationships must be explicitly supplied with the context and must not rely on users explaining them in the question.
+- FR-5.10 Global system instructions are fixed in the current version and not user-editable; branch sources and merge relationships must be explicitly supplied with the context and must not rely on users explaining them in the question.
 
 ### FR-6 Export and Backup
 
@@ -602,14 +601,14 @@ P0 is a cloud-deployable desktop single-page application. Unauthenticated users 
 
 - FR-7.1 Users can modify node titles, limited to 1 to 24 characters; default titles are generated by truncating the question, and title changes do not modify the original question.
 - FR-7.2 Users can delete any node. When deleting a non-leaf node, the system must explicitly show the number and scope of descendants that will also be deleted and require confirmation; after confirmation, delete the node and its subtree. The system must not disable deletion merely because a node has children.
-- FR-7.3 Show confirmation before deletion, including node title, descendant count, and whether long answers are included; after deletion, remove the target node, its subtree, and connected relationships; P0 provides no undo.
+- FR-7.3 Show confirmation before deletion, including node title, descendant count, and whether long answers are included; after deletion, remove the target node, its subtree, and connected relationships; the current version provides no undo.
 - FR-7.4 The root node can be deleted; when descendants exist, confirm according to subtree deletion rules, and the thread returns to an empty state after deletion.
 - FR-7.5 A generating node must be stopped before deletion; stopped, failed, or interrupted nodes can be deleted directly.
 - FR-7.6 Original questions and answers of completed nodes cannot be edited; the UI must not provide misleading "Edit question" or "Regenerate" entries.
 
 ### FR-8 Model Configuration, Grants, and Privacy
 
-- FR-8.1 P0 supports three model sources: system models, admin-granted models, and user-owned models. Users can freely choose from the currently available model set; the system must not force use of only one category.
+- FR-8.1 The current version supports three model sources: system models, admin-granted models, and user-owned models. Users can freely choose from the currently available model set; the system must not force use of only one category.
 - FR-8.2 User-owned model configuration includes display name, OpenAI-compatible service URL, API key, model name, context window, max output length, and optional pricing. Keys are encrypted and stored server-side and shown only as a mask after saving; usable only by that user, and the admin console must not display or read user keys.
 - FR-8.3 The admin console supports creating, editing, enabling, and disabling OpenAI-compatible system models and admin-granted models and setting model parameters; system models are available to all eligible users, while admin-granted models are available only to specified users. Granting and revocation are performed server-side; only users within the availability scope see the model in their available-model list.
 - FR-8.4 Keys for system models and admin-granted models are encrypted and stored server-side. Administrators can replace keys but cannot read plaintext; keys must not be returned to the browser, written to normal logs, export files, or account backups.
@@ -617,12 +616,12 @@ P0 is a cloud-deployable desktop single-page application. Unauthenticated users 
 - FR-8.6 Each node saves the actual model used (name, source, model identifier, context window and max output parameters used at generation time), token usage, and cost information. Completed nodes' model records cannot be modified; switching models affects only new nodes and does not rewrite historical nodes.
 - FR-8.7 If a model is disabled or a grant is revoked during generation, the in-flight call completes with the configuration from when it started; completed nodes remain readable and exportable. Disabled or revoked models no longer appear in new selectors; revalidate model availability before submission, preserve drafts and require reselection when invalid; retrying unfinished nodes requires selecting a currently available model.
 - FR-8.8 Provide server-side connection testing; on failure, retain input and show comprehensible errors without exposing full keys to the browser or logs. When a user has no available models, they can still browse, organize, import, and export data, but generation actions are disabled; they can add a user-owned model or wait for an admin grant.
-- FR-8.9 The settings page must explain: conversation content is stored in the deployer's cloud and isolated by account; when generation starts, the selected context and question are sent to the model service selected for that node; system/admin models use deployer-held credentials, while user-owned models use user-held credentials; P0 does not provide end-to-end encryption, and the deployer has the data access capability required to operate the service.
+- FR-8.9 The settings page must explain: conversation content is stored in the deployer's cloud and isolated by account; when generation starts, the selected context and question are sent to the model service selected for that node; system/admin models use deployer-held credentials, while user-owned models use user-held credentials; the current version does not provide end-to-end encryption, and the deployer has the data access capability required to operate the service.
 - FR-8.10 The admin console provides only model configuration, grants, enable/disable, key replacement, and necessary account lookup; it must not provide a view of user conversation content or user-owned model keys. Admin actions should record necessary audit metadata.
 - FR-8.11 Settings provide personal model management: add, edit, test connection, set default, and delete user-owned models. Deleting a user-owned model does not affect completed nodes; unfinished nodes referencing that model must select another available model before retry.
 - FR-8.12 Settings provide a data management entry: view account data summary, export account backup, import backup, and clear all thread data. Clearing requires entering a confirmation and clearly states that it is irreversible.
 - FR-8.13 Settings remind users: account data is stored in the cloud and should be backed up regularly; deleting an account or clearing data is irreversible, and model keys are never included in backup files.
-- FR-8.14 P0 does not integrate third-party advertising or product analytics; the server records only metadata required for authentication, auditing, errors, and billing, and by default does not write full questions, answers, or keys to normal runtime logs.
+- FR-8.14 The current version does not integrate third-party advertising or product analytics; the server records only metadata required for authentication, auditing, errors, and billing, and by default does not write full questions, answers, or keys to normal runtime logs.
 
 ### FR-9 Accounts, Authentication, and Cross-Device Sync
 
@@ -630,7 +629,7 @@ P0 is a cloud-deployable desktop single-page application. Unauthenticated users 
 - FR-9.2 Support login, logout, forgot password, reset password, and change password; login failures, verification code errors, and reset failures must provide clear messages without leaking sensitive information.
 - FR-9.3 User sessions use server-managed login state with an expiration period; after logout, the current session becomes invalid immediately. Sensitive actions such as account deletion and changing or replacing model keys require re-authentication.
 - FR-9.4 Normal users can access only their own threads, nodes, search, exports, and personal model configurations; administrators can access only the model catalog, grants, and necessary account lookup, and must not read user conversation content or user-owned model keys.
-- FR-9.5 The same account can sign in on multiple browsers or devices. Server data is authoritative; pages should show the latest data after regaining focus or refreshing; P0 does not require real-time push and does not provide multi-user collaboration.
+- FR-9.5 The same account can sign in on multiple browsers or devices. Server data is authoritative; pages should show the latest data after regaining focus or refreshing; the current version does not require real-time push and does not provide multi-user collaboration.
 - FR-9.6 Users can delete their account; before deletion, require re-authentication and a confirmation entry. After deletion, the account can no longer sign in immediately, related generation tasks are stopped, and threads, nodes, personal model configurations, that user's admin grant relationships, and login sessions are removed according to the privacy notice and cannot be recovered.
 - FR-9.7 The account menu shows the signed-in email, account settings, and logout; account pages must not display other accounts or workspace information.
 - FR-9.8 Administrator accounts are initialized by deployment and not created through the normal registration page; administrator and normal user permissions are isolated, and the admin entry is separate from the normal user canvas.
@@ -843,7 +842,7 @@ All shortcuts must yield to text-editing behavior when an input has focus.
 | Feedback latency | A node and generating status appear immediately after submission; in-page interactions provide immediate feedback; server writes and long-running tasks show clear status and can be retried on failure |
 | Compatibility | Latest two major versions of desktop Chrome, Safari, and Edge; minimum recommended viewport 1280x720 |
 | Usability | Core operations support keyboard use; focus is visible; status is not conveyed by color alone; system reduced-motion preferences are supported |
-| Language | P0 UI and export templates use Simplified Chinese; user content and model answers retain their original language |
+| Language | UI and export templates use Simplified Chinese; user content and model answers retain their original language |
 | Recoverability | Stop, failure, page close, or device switch does not damage the confirmed graph structure or saved conversation content |
 
 ---
@@ -875,7 +874,7 @@ All shortcuts must yield to text-editing behavior when an input has focus.
 | AC-21 | Import a valid backup | Confirm replacement | Completely restore all threads, nodes, relationships, titles, statuses, usage, and personal model configuration metadata for the current account; personal model keys must be re-entered; system models and admin grants remain unchanged |
 | AC-22 | A thread has 60 nodes | Open the application | The outline is accessible from the top and a non-blocking prompt recommends it; clicking an outline node returns the canvas to that node |
 | AC-23 | A server-side generation task terminates abnormally | Reopen the thread | The node is marked interrupted, partial answer is retained, and in-place retry is available |
-| AC-24 | User views model settings and privacy notice | Read the notice | It clearly states that data is stored in the cloud and isolated by account, context is sent to the model service selected for the node during generation, credential sources for system/granted and user-owned models, and that P0 provides no end-to-end encryption |
+| AC-24 | User views model settings and privacy notice | Read the notice | It clearly states that data is stored in the cloud and isolated by account, context is sent to the model service selected for the node during generation, credential sources for system/granted and user-owned models, and that the current version provides no end-to-end encryption |
 | AC-25 | A new user visits the application | Register and sign in | A thread cannot be created or generated until email is verified; after verification the user enters the personal workspace; password reset works through forgot-password flow |
 | AC-26 | Accounts A and B each have threads | A signs in and accesses B's thread identifier or API | B's data cannot be read or modified, and none of its content is leaked |
 | AC-27 | The same account is signed in on two devices | Create or complete a task on device A, then refresh or refocus device B | Device B sees consistent threads, nodes, and latest generation status |
@@ -901,7 +900,7 @@ All shortcuts must yield to text-editing behavior when an input has focus.
 
 ---
 
-## 14. P0 Release Slices
+## 14. Release Slices
 
 The following slices are divided by user-verifiable capabilities and do not constrain engineering implementation order:
 
@@ -920,16 +919,16 @@ The following questions do not block the main requirements of this version but m
 
 1. **Quotas and billing responsibility for system/admin models**: This version supports system models, admin-granted models, and user-owned models, but does not define cost responsibility, limits, or billing for system and admin-granted models; this must be confirmed before engineering.
 2. **Email sending capability**: Email verification and password recovery depend on the deployment environment's email service. Confirm whether SMTP or an email provider is available; if not, whether the deployment administrator may manually complete verification.
-3. **Sign-in methods**: This version supports only email and password. Should third-party OAuth or enterprise SSO be added to the first version? The current recommendation is to defer to P1.
-4. **Team and collaboration boundaries**: This version gives each account a personal workspace and does not support sharing or multi-user collaboration. If the primary goal of cloud deployment includes team sharing, P0 must be re-scoped.
-5. **Cost estimate source**: This version supports manually entering prices by users or administrators. Should a built-in model price table be provided? Built-in pricing introduces ongoing maintenance and stale-price problems, so the recommendation is not to include it in P0.
+3. **Sign-in methods**: This version supports only email and password. Should third-party OAuth or enterprise SSO be added to the first version? The current recommendation is to defer to a later version.
+4. **Team and collaboration boundaries**: This version gives each account a personal workspace and does not support sharing or multi-user collaboration. If the primary goal of cloud deployment includes team sharing, the current release scope must be redefined.
+5. **Cost estimate source**: This version supports manually entering prices by users or administrators. Should a built-in model price table be provided? Built-in pricing introduces ongoing maintenance and stale-price problems, so the recommendation is not to include it in the current version.
 6. **Whether summaries are written back to the canvas**: This version defines summaries as export helpers that do not create nodes. If users need to continue asking about a summary, a "summary node" can be designed as a separate capability later.
 
 ---
 
 ## 16. Candidate Features for Later Versions
 
-The following capabilities are not part of P0 but should remain possible as data structures and navigation evolve:
+The following capabilities are not part of the current version but should remain possible as data structures and navigation evolve:
 
 - Global search and locating nodes by body text
 - Collapsing subtrees and temporarily focusing on a branch
