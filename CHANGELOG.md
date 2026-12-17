@@ -2,6 +2,30 @@
 
 All notable changes to Branch Chat are documented in this file.
 
+## [0.1.1] - 2026-12-17
+
+Adds configurable canvas node layouts, optional Docker Compose deployment, and English documentation.
+
+### Highlights
+
+- Canvas nodes can be freely dragged, resized, and positioned relative to other nodes.
+- Node content adapts to the current node dimensions, with browser-local layout persistence per thread.
+- Optional multi-stage Docker image and Compose deployment with a non-root runtime, `/api/health` check, graceful shutdown, and persistent `/data` SQLite volume.
+- Docker and Compose deployment documentation plus environment template.
+- English versions of the README, PRD, and AGENTS documentation with Chinese/English language switches.
+
+### Validation
+
+- `CI=true pnpm validate`: TypeScript, ESLint, 12 script tests, 100 server tests, 118 web tests, and production builds passed.
+- `docker compose --env-file .env.docker.example -f compose.yaml config --quiet`: passed.
+- `docker compose --env-file .env.docker.example -f compose.yaml --progress=plain build`: passed and produced `branch-chat:0.1.1`.
+- Compose container smoke test verified `/api/health`, SPA HTML, the non-root `node` user, SQLite creation at `/data/branch-chat.sqlite`, and graceful SIGTERM shutdown with exit code 0.
+
+### Notes
+
+- Node positions and sizes are stored in the current browser and are not included in exports, account backups, or cross-device sync.
+- Docker deployment remains optional and single-node; production still requires real secrets, SMTP configuration, and a TLS reverse proxy.
+
 ## [0.1.0] - 2026-12-16
 
 First P0 release of the cloud-deployable multi-account Branch Chat web application.
