@@ -548,28 +548,115 @@ function layoutIncremental(
   const xByDepth = columnPositionsByDepth(nodes, depths, sizes);
   for (const node of missing) {
     const depth = depths.get(node.id) ?? 0;
-    let y = 0;
-    const columnPositions = [...positions.entries()]
-      .filter(([nodeId]) => (depths.get(nodeId) ?? 0) === depth)
-      .map(([nodeId, position]) => ({
-        position,
-        height: nodeSize(nodeId, sizes).height
-      }));
-    if (columnPositions.length > 0) {
-      y = Math.max(...columnPositions.map(({ position, height }) => position.y + height + CANVAS_ROW_GAP));
-    } else if (node.parentId) {
-      y = positions.get(node.parentId)?.y ?? 0;
-    } else if (node.sources.length > 0) {
-      const sourceYs = node.sources
-        .map((source) => positions.get(source.nodeId)?.y)
-        .filter((value): value is number => value !== undefined);
-      if (sourceYs.length > 0) {
-        y = sourceYs.reduce((total, value) => total + value, 0) / sourceYs.length;
-      }
-    }
-    positions.set(node.id, { x: xByDepth.get(depth) ?? 0, y });
+    const size = nodeSize(node.id, sizes);
+    const preferred = preferredIncrementalPosition(node, depth, size, positions, xByDepth, sizes);
+    positions.set(node.id, findIncrementalPosition(preferred, size, positions, sizes));
   }
   return positions;
+}
+
+type NodeRect = GraphPosition & GraphNodeSize;
+
+function nodeRect(
+  nodeId: string,
+  position: GraphPosition,
+  sizes?: ReadonlyMap<string, GraphNodeSize>
+): NodeRect {
+  return { x: position.x, y: position.y, ...nodeSize(nodeId, sizes) };
+}
+
+function rectsOverlap(left: NodeRect, right: NodeRect): boolean {
+  return (
+    left.x < right.x + right.width &&
+    left.x + left.width > right.x &&
+    left.y < right.y + right.height + CANVAS_ROW_GAP &&
+    left.y + left.height + CANVAS_ROW_GAP > right.y
+  );
+}
+
+function findIncrementalPosition(
+  preferred: GraphPosition,
+  size: GraphNodeSize,
+  placed: ReadonlyMap<string, GraphPosition>,
+  sizes?: ReadonlyMap<string, GraphNodeSize>
+): GraphPosition {
+  const isFree = (y: number) => {
+    const candidate: NodeRect = { x: preferred.x, y, ...size };
+    for (const [nodeId, position] of placed) {
+      if (rectsOverlap(candidate, nodeRect(nodeId, position, sizes))) {
+        return false;
+      }
+    }
+    return true;
+  };
+
+  if (isFree(preferred.y)) {
+    return preferred;
+  }
+
+  const candidates = new Set<number>([preferred.y]);
+  for (const [nodeId, position] of placed) {
+    const other = nodeRect(nodeId, position, sizes);
+    const horizontallyOverlaps =
+      preferred.x < other.x + other.width && preferred.x + size.width > other.x;
+    if (!horizontallyOverlaps) {
+      continue;
+    }
+    candidates.add(other.y - size.height - CANVAS_ROW_GAP);
+    candidates.add(other.y + other.height + CANVAS_ROW_GAP);
+  }
+
+  let bestY = preferred.y;
+  let bestDistance = Number.POSITIVE_INFINITY;
+  for (const y of candidates) {
+    if (!isFree(y)) {
+      continue;
+    }
+    const distance = Math.abs(y - preferred.y);
+    if (distance < bestDistance || (distance === bestDistance && y > bestY)) {
+      bestY = y;
+      bestDistance = distance;
+    }
+  }
+  return { x: preferred.x, y: bestY };
+}
+
+function preferredIncrementalPosition(
+  node: NodeView,
+  depth: number,
+  size: GraphNodeSize,
+  positions: ReadonlyMap<string, GraphPosition>,
+  xByDepth: Map<number, number>,
+  sizes?: ReadonlyMap<string, GraphNodeSize>
+): GraphPosition {
+  if (node.parentId) {
+    const parentPosition = positions.get(node.parentId);
+    if (parentPosition) {
+      const parentSize = nodeSize(node.parentId, sizes);
+      return {
+        x: parentPosition.x + parentSize.width + CANVAS_COLUMN_GAP,
+        y: parentPosition.y + (parentSize.height - size.height) / 2
+      };
+    }
+  }
+  if (node.sources.length > 0) {
+    const sourceRects = node.sources
+      .map((source) => {
+        const position = positions.get(source.nodeId);
+        return position ? nodeRect(source.nodeId, position, sizes) : null;
+      })
+      .filter((rect): rect is NodeRect => rect !== null);
+    if (sourceRects.length > 0) {
+      const rightEdge = Math.max(...sourceRects.map((rect) => rect.x + rect.width));
+      const centerY =
+        sourceRects.reduce((total, rect) => total + rect.y + rect.height / 2, 0) / sourceRects.length;
+      return {
+        x: rightEdge + CANVAS_COLUMN_GAP,
+        y: centerY - size.height / 2
+      };
+    }
+  }
+  return { x: xByDepth.get(depth) ?? 0, y: 0 };
 }
 
 export function layoutGraph(

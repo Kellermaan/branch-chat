@@ -7,6 +7,7 @@ import {
   CANVAS_CONNECTION_HANDLE_SIZE,
   CANVAS_NODE_HEIGHT,
   CANVAS_NODE_WIDTH,
+  CANVAS_ROW_GAP,
   canvasConnectionHandleBounds,
   canvasConnectionHandleId,
   canvasConnectionPointFromPointer,
@@ -255,17 +256,84 @@ describe('canvas graph model', () => {
     });
   });
 
-  it('preserves manually moved positions when a merge node is added', () => {
+  it('places a new child beside a manually moved and resized parent', () => {
+    const { root, branchA } = branchFixture();
+    const parentPosition = { x: 640, y: 420 };
+    const parentSize = { width: 420, height: 300 };
+    const positions = new Map([
+      ['root', parentPosition],
+      ['branch-a', { x: 40, y: 60 }]
+    ]);
+    const sizes = new Map([['root', parentSize]]);
+    const child = node('root-child', {
+      parentId: 'root',
+      createdAt: '2026-12-16T00:00:05.000Z'
+    });
+
+    const next = layoutGraph([root, branchA, child], positions, sizes);
+
+    expect(next.positions.get('root')).toEqual(parentPosition);
+    expect(next.positions.get('branch-a')).toEqual({ x: 40, y: 60 });
+    expect(next.positions.get('root-child')).toEqual({
+      x: parentPosition.x + parentSize.width + CANVAS_COLUMN_GAP,
+      y: parentPosition.y + (parentSize.height - CANVAS_NODE_HEIGHT) / 2
+    });
+  });
+
+  it('places a colliding sibling at the nearest vertical free position without moving existing nodes', () => {
+    const { root, branchA } = branchFixture();
+    const rootPosition = { x: 200, y: 300 };
+    const siblingPosition = {
+      x: rootPosition.x + CANVAS_NODE_WIDTH + CANVAS_COLUMN_GAP,
+      y: rootPosition.y
+    };
+    const siblingSize = { width: CANVAS_NODE_WIDTH, height: 260 };
+    const positions = new Map([
+      ['root', rootPosition],
+      ['branch-a', siblingPosition]
+    ]);
+    const sizes = new Map([['branch-a', siblingSize]]);
+    const newSibling = node('branch-c', { parentId: 'root' });
+
+    const next = layoutGraph([root, branchA, newSibling], positions, sizes);
+
+    expect(next.positions.get('root')).toEqual(rootPosition);
+    expect(next.positions.get('branch-a')).toEqual(siblingPosition);
+    expect(next.positions.get('branch-c')).toEqual({
+      x: siblingPosition.x,
+      y: siblingPosition.y - CANVAS_NODE_HEIGHT - CANVAS_ROW_GAP
+    });
+  });
+
+  it('preserves manually moved positions and places a merge node near its sources', () => {
     const { root, branchA, branchB, merge } = branchFixture();
     const initial = layoutGraph([root, branchA, branchB]);
     const manualPositions = new Map(initial.positions);
-    manualPositions.set('branch-a', { x: 520, y: 680 });
+    const branchAPosition = { x: 520, y: 680 };
+    const branchBPosition = { x: 120, y: 200 };
+    const branchASize = { width: 380, height: 250 };
+    manualPositions.set('branch-a', branchAPosition);
+    manualPositions.set('branch-b', branchBPosition);
+    const sizes = new Map([['branch-a', branchASize]]);
 
-    const next = layoutGraph([root, branchA, branchB, merge], manualPositions);
+    const next = layoutGraph([root, branchA, branchB, merge], manualPositions, sizes);
 
-    expect(next.positions.get('branch-a')).toEqual({ x: 520, y: 680 });
+    const rightEdge = Math.max(
+      branchAPosition.x + branchASize.width,
+      branchBPosition.x + CANVAS_NODE_WIDTH
+    );
+    const centerY =
+      (branchAPosition.y + branchASize.height / 2 +
+        branchBPosition.y + CANVAS_NODE_HEIGHT / 2) /
+      2;
+
+    expect(next.positions.get('branch-a')).toEqual(branchAPosition);
+    expect(next.positions.get('branch-b')).toEqual(branchBPosition);
     expect(next.positions.get('root')).toEqual(manualPositions.get('root'));
-    expect(next.positions.get('merge')).toBeDefined();
+    expect(next.positions.get('merge')).toEqual({
+      x: rightEdge + CANVAS_COLUMN_GAP,
+      y: centerY - CANVAS_NODE_HEIGHT / 2
+    });
   });
 
   it('uses resized node dimensions when placing newly added nodes', () => {
@@ -280,7 +348,7 @@ describe('canvas graph model', () => {
 
     expect(next.positions.get('branch-b')?.x).toBe(420 + CANVAS_COLUMN_GAP);
     expect(next.positions.get('branch-b')?.y).toBe(
-      (initial.positions.get('branch-a')?.y ?? 0) + 260 + 30
+      (initial.positions.get('branch-a')?.y ?? 0) - CANVAS_NODE_HEIGHT - CANVAS_ROW_GAP
     );
   });
 
