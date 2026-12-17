@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
 import {
   Background,
   BackgroundVariant,
@@ -13,7 +13,17 @@ import {
   type OnNodeDrag,
   type NodeTypes
 } from '@xyflow/react';
-import { GitMerge, ListTree, LocateFixed, Maximize2, X, ZoomIn, ZoomOut } from 'lucide-react';
+import {
+  GitMerge,
+  ListTree,
+  LocateFixed,
+  Maximize2,
+  MessageSquarePlus,
+  PanelRightOpen,
+  X,
+  ZoomIn,
+  ZoomOut
+} from 'lucide-react';
 import type { NodeView } from '@branch-chat/shared';
 import { BranchNode, type BranchFlowNode } from './BranchNode';
 import {
@@ -38,6 +48,17 @@ import './canvas.css';
 const nodeTypes: NodeTypes = {
   branchNode: BranchNode
 };
+
+const NODE_MENU_WIDTH = 208;
+const NODE_MENU_HEIGHT = 86;
+const NODE_MENU_DISABLED_HEIGHT = 112;
+const NODE_MENU_MARGIN = 8;
+
+interface NodeContextMenuState {
+  nodeId: string;
+  x: number;
+  y: number;
+}
 
 export interface CanvasFocusRequest {
   nodeId: string;
@@ -225,7 +246,11 @@ function CanvasInner({
 }: CanvasWorkspaceProps) {
   const threadId = nodes[0]?.threadId ?? '';
   const [layoutOverrides, setLayoutOverrides] = useState<CanvasLayoutMap>(() => readCanvasLayout(threadId));
+  const [contextMenu, setContextMenu] = useState<NodeContextMenuState | null>(null);
   const loadedThreadIdRef = useRef(threadId);
+  const workspaceRef = useRef<HTMLDivElement>(null);
+  const contextMenuRef = useRef<HTMLDivElement>(null);
+  const contextMenuNoteId = useId();
   const previousPositionsRef = useRef<Map<string, GraphPosition>>(
     toPositionMap(Object.entries(layoutOverrides))
   );
@@ -378,6 +403,30 @@ function CanvasInner({
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [nodeMap, onContinueSelected, selectedIds, shortcutsEnabled]);
 
+  useEffect(() => {
+    if (!contextMenu) {
+      return;
+    }
+    const handlePointerDown = (event: MouseEvent) => {
+      if (!contextMenuRef.current?.contains(event.target as Node)) {
+        setContextMenu(null);
+      }
+    };
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') {
+        return;
+      }
+      event.preventDefault();
+      setContextMenu(null);
+    };
+    document.addEventListener('mousedown', handlePointerDown);
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', handlePointerDown);
+      document.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [contextMenu]);
+
   function commitLayouts() {
     const fullLayouts: CanvasLayoutMap = {};
     for (const node of nodes) {
@@ -440,20 +489,51 @@ function CanvasInner({
     commitLayouts();
   };
 
+  const contextMenuNode = contextMenu ? nodeMap.get(contextMenu.nodeId) ?? null : null;
+  const canAddChild = contextMenuNode?.status === 'completed';
+
   return (
-    <div className="canvas-workspace" aria-label="对话画布">
+    <div className="canvas-workspace" ref={workspaceRef} aria-label="对话画布">
       <div className="canvas-flow-wrap">
         <ReactFlow<BranchFlowNode>
           nodes={flowNodes}
           edges={flowEdges}
           nodeTypes={nodeTypes}
+          onNodeContextMenu={(event, node) => {
+            event.preventDefault();
+            onSelectionChange([node.id]);
+            const rect = workspaceRef.current?.getBoundingClientRect();
+            const workspaceWidth = rect?.width || window.innerWidth;
+            const workspaceHeight = rect?.height || window.innerHeight;
+            const menuHeight =
+              node.data.node.status === 'completed' ? NODE_MENU_HEIGHT : NODE_MENU_DISABLED_HEIGHT;
+            const x = Math.max(
+              NODE_MENU_MARGIN,
+              Math.min(
+                event.clientX - (rect?.left ?? 0),
+                workspaceWidth - NODE_MENU_WIDTH - NODE_MENU_MARGIN
+              )
+            );
+            const y = Math.max(
+              NODE_MENU_MARGIN,
+              Math.min(
+                event.clientY - (rect?.top ?? 0),
+                workspaceHeight - menuHeight - NODE_MENU_MARGIN
+              )
+            );
+            setContextMenu({ nodeId: node.id, x, y });
+          }}
           onNodeDoubleClick={(_event, node) => {
+            setContextMenu(null);
             onSelectionChange([node.id]);
             onOpenInspector(node.id);
           }}
           onNodesChange={handleNodesChange}
           onNodeDragStop={handleNodeDragStop}
-          onPaneClick={() => onSelectionChange([])}
+          onPaneClick={() => {
+            setContextMenu(null);
+            onSelectionChange([]);
+          }}
           nodesDraggable
           nodesConnectable={false}
           edgesReconnectable={false}
@@ -495,6 +575,50 @@ function CanvasInner({
       </div>
 
       <CanvasControls hasSelection={selectedIds.length > 0} />
+      {contextMenu && contextMenuNode ? (
+        <div
+          ref={contextMenuRef}
+          className="canvas-node-menu"
+          role="menu"
+          aria-label={`${contextMenuNode.title} 节点操作`}
+          style={{ left: contextMenu.x, top: contextMenu.y }}
+          onContextMenu={(event) => event.preventDefault()}
+        >
+          <button
+            type="button"
+            className="canvas-node-menu-item"
+            role="menuitem"
+            disabled={!canAddChild}
+            aria-describedby={!canAddChild ? contextMenuNoteId : undefined}
+            title={canAddChild ? '从该节点继续提问' : '仅已完成节点可以新增子节点'}
+            onClick={() => {
+              if (!canAddChild) {
+                return;
+              }
+              setContextMenu(null);
+              onContinueSelected(contextMenuNode.id);
+            }}
+          >
+            <MessageSquarePlus size={15} aria-hidden="true" /> 新增子节点
+          </button>
+          {!canAddChild ? (
+            <span id={contextMenuNoteId} className="canvas-node-menu-note">
+              仅已完成节点可以新增子节点
+            </span>
+          ) : null}
+          <button
+            type="button"
+            className="canvas-node-menu-item"
+            role="menuitem"
+            onClick={() => {
+              setContextMenu(null);
+              onOpenInspector(contextMenuNode.id);
+            }}
+          >
+            <PanelRightOpen size={15} aria-hidden="true" /> 查看详情
+          </button>
+        </div>
+      ) : null}
       {nodes.length === 0 ? (
         <div className="canvas-empty-state">
           {emptyState ?? <p>这是空会话。输入第一条问题后，画布会创建根节点。</p>}

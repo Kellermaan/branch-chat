@@ -398,6 +398,53 @@
   background: #f1f6f6;
 }
 
+.canvas-node-menu {
+  position: absolute;
+  z-index: 30;
+  width: 208px;
+  display: grid;
+  gap: 2px;
+  padding: 7px;
+  border: 1px solid #cfdbdd;
+  border-radius: 7px;
+  background: #ffffff;
+  box-shadow: 0 12px 28px rgba(23, 33, 38, 0.18);
+}
+
+.canvas-node-menu-item {
+  width: 100%;
+  min-height: 34px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: #33464b;
+  padding: 0 9px;
+  font-size: 13px;
+  text-align: left;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.canvas-node-menu-item:hover:not(:disabled) {
+  background: #f0f6f5;
+  color: #172126;
+}
+
+.canvas-node-menu-item:disabled {
+  opacity: 0.48;
+  cursor: not-allowed;
+}
+
+.canvas-node-menu-note {
+  color: #8a4b09;
+  padding: 0 9px 4px 32px;
+  font-size: 11px;
+  line-height: 1.35;
+}
+
 .canvas-controls {
   position: absolute;
   left: 14px;

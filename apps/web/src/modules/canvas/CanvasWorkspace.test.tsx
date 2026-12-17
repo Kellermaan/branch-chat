@@ -157,6 +157,73 @@ describe('CanvasWorkspace', () => {
     expect(await screen.findByText('1,500 tokens')).toBeInTheDocument();
   });
 
+  it('opens a node context menu and continues from a completed node', async () => {
+    const onContinueSelected = vi.fn();
+    const onSelectionChange = vi.fn();
+    renderCanvas({ onContinueSelected, onSelectionChange });
+
+    await screen.findByText('branch-a');
+    const flowNode = document.querySelector('.react-flow__node[data-id="branch-a"]');
+    expect(flowNode).not.toBeNull();
+    fireEvent.contextMenu(flowNode!, { clientX: 120, clientY: 80 });
+
+    expect(await screen.findByRole('menu', { name: 'branch-a 节点操作' })).toBeInTheDocument();
+    expect(onSelectionChange).toHaveBeenCalledWith(['branch-a']);
+    await userEvent.click(screen.getByRole('menuitem', { name: '新增子节点' }));
+    expect(onContinueSelected).toHaveBeenCalledWith('branch-a');
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+  });
+
+  it('disables adding a child for unfinished nodes and opens details from the menu', async () => {
+    const onContinueSelected = vi.fn();
+    const onOpenInspector = vi.fn();
+    const generatingNode = node('branch-a', {
+      parentId: 'root',
+      status: 'generating'
+    });
+    renderCanvas({
+      nodes: [node('root'), generatingNode],
+      selectedIds: ['branch-a'],
+      onContinueSelected,
+      onOpenInspector
+    });
+
+    await screen.findByText('branch-a');
+    fireEvent.contextMenu(document.querySelector('.react-flow__node[data-id="branch-a"]')!);
+
+    const addChild = await screen.findByRole('menuitem', { name: '新增子节点' });
+    expect(addChild).toBeDisabled();
+    expect(screen.getByText('仅已完成节点可以新增子节点')).toBeInTheDocument();
+    await userEvent.click(addChild);
+    expect(onContinueSelected).not.toHaveBeenCalled();
+
+    await userEvent.click(screen.getByRole('menuitem', { name: '查看详情' }));
+    expect(onOpenInspector).toHaveBeenCalledWith('branch-a');
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+  });
+
+  it('closes the node context menu with Escape, an outside click, or a pane click', async () => {
+    renderCanvas();
+
+    await screen.findByText('branch-a');
+    const flowNode = document.querySelector('.react-flow__node[data-id="branch-a"]')!;
+
+    fireEvent.contextMenu(flowNode);
+    expect(await screen.findByRole('menu')).toBeInTheDocument();
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+
+    fireEvent.contextMenu(flowNode);
+    expect(await screen.findByRole('menu')).toBeInTheDocument();
+    fireEvent.mouseDown(document.body);
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+
+    fireEvent.contextMenu(flowNode);
+    expect(await screen.findByRole('menu')).toBeInTheDocument();
+    fireEvent.click(document.querySelector('.react-flow__pane')!);
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+  });
+
   it('keeps saved manual positions and sizes when a new merge node is added', async () => {
     const threadId = '00000000-0000-4000-8000-000000000101';
     window.localStorage.setItem(
