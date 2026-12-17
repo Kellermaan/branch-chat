@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useOutletContext } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { ListTree, LoaderCircle, RefreshCw, Workflow } from 'lucide-react';
+import { ListTree, LoaderCircle, Plus, RefreshCw, Workflow } from 'lucide-react';
 import type { AvailableModel, NodeView, ThreadDetail } from '@branch-chat/shared';
 import { useOnlineStatus } from '../../lib/hooks';
 import { queryKeys } from '../../lib/query-keys';
@@ -18,6 +18,7 @@ const EMPTY_MODELS: AvailableModel[] = [];
 
 type ComposerState =
   | { mode: 'continue'; parentId: string }
+  | { mode: 'root' }
   | null;
 
 export interface ConversationWorkspaceProps {
@@ -69,7 +70,7 @@ export function ConversationWorkspace({ detail, refetch }: ConversationWorkspace
   const inspectorNode = inspectorNodeId
     ? detail.nodes.find((node) => node.id === inspectorNodeId) ?? null
     : null;
-  const composerParent = composer
+  const composerParent = composer?.mode === 'continue'
     ? detail.nodes.find((node) => node.id === composer.parentId) ?? null
     : null;
 
@@ -91,7 +92,7 @@ export function ConversationWorkspace({ detail, refetch }: ConversationWorkspace
     });
     setInspectorNodeId((current) => (current && nodeMap.has(current) ? current : null));
     setComposer((current) => {
-      if (!current) {
+      if (!current || current.mode === 'root') {
         return current;
       }
       return nodeMap.get(current.parentId)?.status === 'completed' ? current : null;
@@ -177,6 +178,10 @@ export function ConversationWorkspace({ detail, refetch }: ConversationWorkspace
     setComposer({ mode: 'continue', parentId: nodeId });
   }
 
+  function handleAddRoot() {
+    setComposer({ mode: 'root' });
+  }
+
   function handleOpenMerge() {
     setMergeSourceIds([...selectedIds]);
     setMergeOpen(true);
@@ -192,7 +197,9 @@ export function ConversationWorkspace({ detail, refetch }: ConversationWorkspace
   function handleDeleted(nodeId: string) {
     setSelectedIds((current) => current.filter((id) => id !== nodeId));
     setInspectorNodeId((current) => (current === nodeId ? null : current));
-    setComposer((current) => (current?.parentId === nodeId ? null : current));
+    setComposer((current) =>
+      current?.mode === 'continue' && current.parentId === nodeId ? null : current
+    );
     void refetch();
   }
 
@@ -224,13 +231,30 @@ export function ConversationWorkspace({ detail, refetch }: ConversationWorkspace
   return (
     <div className="conversation-page">
       <div className="conversation-toolbar">
-        <div className="conversation-view-switch" role="group" aria-label="会话视图">
-          <button type="button" aria-pressed={view === 'canvas'} onClick={() => setView('canvas')}>
-            <Workflow size={14} aria-hidden="true" /> 画布
-          </button>
-          <button type="button" aria-pressed={view === 'outline'} onClick={() => setView('outline')}>
-            <ListTree size={14} aria-hidden="true" /> 大纲
-          </button>
+        <div className="conversation-toolbar-lead">
+          <div className="conversation-view-switch" role="group" aria-label="会话视图">
+            <button type="button" aria-pressed={view === 'canvas'} onClick={() => setView('canvas')}>
+              <Workflow size={14} aria-hidden="true" /> 画布
+            </button>
+            <button type="button" aria-pressed={view === 'outline'} onClick={() => setView('outline')}>
+              <ListTree size={14} aria-hidden="true" /> 大纲
+            </button>
+          </div>
+          {detail.nodes.length > 0 ? (
+            <button
+              type="button"
+              className="conversation-secondary-button"
+              onClick={handleAddRoot}
+              disabled={generating}
+              title={
+                generating
+                  ? '当前会话正在生成，请等待完成或停止后再新增根节点。'
+                  : '在当前画布新增一个独立的根节点'
+              }
+            >
+              <Plus size={14} aria-hidden="true" /> 新增根节点
+            </button>
+          ) : null}
         </div>
         <div className="conversation-toolbar-actions">
           {generating ? (
@@ -281,7 +305,7 @@ export function ConversationWorkspace({ detail, refetch }: ConversationWorkspace
               </div>
             )}
 
-            {composer && composerParent?.status === 'completed' ? (
+            {composer?.mode === 'continue' && composerParent?.status === 'completed' ? (
               <QuestionComposer
                 key={composer.parentId}
                 threadId={threadId}
@@ -292,6 +316,21 @@ export function ConversationWorkspace({ detail, refetch }: ConversationWorkspace
                 preferredModel={preferredModel}
                 generating={generating}
                 variant="continue"
+                onCancel={() => setComposer(null)}
+                onCreated={handleCreated}
+              />
+            ) : null}
+
+            {composer?.mode === 'root' && detail.nodes.length > 0 ? (
+              <QuestionComposer
+                key="new-root"
+                threadId={threadId}
+                parentId={null}
+                availableModels={availableModels}
+                modelsLoading={modelsQuery.isPending}
+                preferredModel={preferredModel}
+                generating={generating}
+                variant="root"
                 onCancel={() => setComposer(null)}
                 onCreated={handleCreated}
               />

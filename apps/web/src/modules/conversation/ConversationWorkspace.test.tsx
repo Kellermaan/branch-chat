@@ -265,6 +265,7 @@ describe('ConversationWorkspace', () => {
     const { nodeRequests } = installApi(empty, { createdNode: created });
     renderWorkspace(empty);
 
+    expect(screen.queryByRole('button', { name: '新增根节点' })).not.toBeInTheDocument();
     const textarea = await screen.findByLabelText('问题');
     await userEvent.type(textarea, 'First question');
     await userEvent.click(screen.getByRole('button', { name: '提交提问' }));
@@ -277,6 +278,28 @@ describe('ConversationWorkspace', () => {
     });
     expect(await screen.findByRole('complementary', { name: '节点检查器' })).toHaveTextContent('First question');
     expect(document.querySelector('[data-node-id="created-root"]')).toBeInTheDocument();
+  });
+
+  it('adds an independent root node from an existing canvas', async () => {
+    const root = node('root', 'Existing root');
+    const current = detail([root]);
+    const created = node('created-root-2', 'Second root', { status: 'generating', answer: '' });
+    const { nodeRequests } = installApi(current, { createdNode: created });
+    renderWorkspace(current);
+
+    await userEvent.click(screen.getByRole('button', { name: '新增根节点' }));
+    expect(await screen.findByRole('form', { name: '新增根节点输入区' })).toHaveTextContent('新增根节点');
+    await userEvent.type(screen.getByLabelText('问题'), 'Second root question');
+    await userEvent.click(screen.getByRole('button', { name: '提交提问' }));
+
+    await waitFor(() => expect(nodeRequests).toHaveLength(1));
+    expect(nodeRequests[0]).toEqual({
+      parentId: null,
+      question: 'Second root question',
+      model: { id: systemModel.modelId, source: 'system' }
+    });
+    expect(await screen.findByRole('complementary', { name: '节点检查器' })).toHaveTextContent('Second root');
+    expect(document.querySelector('[data-node-id="created-root-2"]')).toBeInTheDocument();
   });
 
   it('selects a node from the outline, switches to the canvas, and focuses it', async () => {

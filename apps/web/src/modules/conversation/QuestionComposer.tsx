@@ -85,6 +85,7 @@ export function QuestionComposer({
 
   const noModels = !modelsLoading && availableModels.length === 0;
   const budgetBlocked = previewQuery.data?.budgetStatus === 'blocked';
+  const floatingRoot = variant === 'root' && Boolean(onCancel);
   const blockedReason = !online
     ? '当前离线，无法提交。已填写内容会保留到重新连接。'
     : generating
@@ -137,9 +138,11 @@ export function QuestionComposer({
 
   return (
     <form
-      className={`question-composer question-composer-${variant}`}
+      className={`question-composer question-composer-${variant}${floatingRoot ? ' question-composer-floating' : ''}`}
       onSubmit={handleSubmit}
-      aria-label={variant === 'root' ? '首问输入区' : '继续提问输入区'}
+      aria-label={
+        variant === 'continue' ? '继续提问输入区' : floatingRoot ? '新增根节点输入区' : '首问输入区'
+      }
     >
       {variant === 'continue' ? (
         <div className="question-composer-head">
@@ -148,6 +151,21 @@ export function QuestionComposer({
           </span>
           {onCancel ? (
             <button type="button" className="conversation-icon-button" onClick={onCancel} aria-label="取消继续提问" title="取消">
+              <X size={16} aria-hidden="true" />
+            </button>
+          ) : null}
+        </div>
+      ) : floatingRoot ? (
+        <div className="question-composer-head">
+          <span className="question-composer-context">新增根节点</span>
+          {onCancel ? (
+            <button
+              type="button"
+              className="conversation-icon-button"
+              onClick={onCancel}
+              aria-label="取消新增根节点"
+              title="取消"
+            >
               <X size={16} aria-hidden="true" />
             </button>
           ) : null}
@@ -169,7 +187,7 @@ export function QuestionComposer({
         rows={variant === 'root' ? 4 : 3}
         maxLength={QUESTION_MAX_LENGTH}
         placeholder="输入你的问题…"
-        autoFocus={variant === 'continue'}
+        autoFocus={variant === 'continue' || floatingRoot}
         onChange={(event) => {
           setQuestion(event.target.value);
           setError(null);
@@ -204,7 +222,7 @@ export function QuestionComposer({
       />
 
       <div className="question-composer-actions">
-        {variant === 'continue' && onCancel ? (
+        {onCancel ? (
           <button type="button" className="conversation-text-button" onClick={onCancel} disabled={pending}>
             取消
           </button>
