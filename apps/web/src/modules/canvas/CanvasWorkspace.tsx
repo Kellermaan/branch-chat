@@ -17,6 +17,8 @@ import {
   type ReactFlowInstance
 } from '@xyflow/react';
 import {
+  FileImage,
+  FileText,
   GitMerge,
   ListTree,
   LocateFixed,
@@ -28,6 +30,7 @@ import {
   ZoomOut
 } from 'lucide-react';
 import type { NodeView } from '@branch-chat/shared';
+import { triggerDownload } from '../../lib/api';
 import {
   BranchNode,
   type BranchFlowNode,
@@ -64,6 +67,13 @@ import {
   type CanvasConnectionLayoutMap,
   type CanvasLayoutMap
 } from './canvas-layout';
+import {
+  buildCanvasExportDocument,
+  canvasExportFilename,
+  renderCanvasExportPdf,
+  renderCanvasExportSvg,
+  type CanvasExportFormat
+} from './canvas-export';
 import '@xyflow/react/dist/style.css';
 import './canvas.css';
 
@@ -108,6 +118,7 @@ export interface CanvasFocusRequest {
 
 export interface CanvasWorkspaceProps {
   nodes: NodeView[];
+  threadTitle?: string;
   selectedIds: string[];
   generating: boolean;
   onSelectionChange: (nodeIds: string[]) => void;
@@ -207,10 +218,18 @@ function FlowViewportController({
   return null;
 }
 
-function CanvasControls({ hasSelection }: { hasSelection: boolean }) {
+function CanvasControls({
+  hasSelection,
+  canExport,
+  onExport
+}: {
+  hasSelection: boolean;
+  canExport: boolean;
+  onExport: (format: CanvasExportFormat) => void;
+}) {
   const flow = useReactFlow<BranchFlowNode>();
   return (
-    <div className="canvas-controls" role="toolbar" aria-label="画布缩放与定位">
+    <div className="canvas-controls" role="toolbar" aria-label="画布缩放、定位与导出">
       <button type="button" title="放大" aria-label="放大画布" onClick={() => void flow.zoomIn({ duration: 140 })}>
         <ZoomIn size={16} aria-hidden="true" />
       </button>
@@ -245,6 +264,24 @@ function CanvasControls({ hasSelection }: { hasSelection: boolean }) {
         }}
       >
         <LocateFixed size={16} aria-hidden="true" />
+      </button>
+      <button
+        type="button"
+        title="导出当前视野为 SVG 矢量图"
+        aria-label="导出当前视野为 SVG 矢量图"
+        disabled={!canExport}
+        onClick={() => onExport('svg')}
+      >
+        <FileImage size={16} aria-hidden="true" />
+      </button>
+      <button
+        type="button"
+        title="导出当前视野为 PDF 矢量文档"
+        aria-label="导出当前视野为 PDF 矢量文档"
+        disabled={!canExport}
+        onClick={() => onExport('pdf')}
+      >
+        <FileText size={16} aria-hidden="true" />
       </button>
     </div>
   );
@@ -291,6 +328,7 @@ function SelectionActionBar({
 
 function CanvasInner({
   nodes,
+  threadTitle = '对话画布',
   selectedIds,
   generating,
   onSelectionChange,
@@ -707,6 +745,37 @@ function CanvasInner({
   const contextMenuNode = contextMenu ? nodeMap.get(contextMenu.nodeId) ?? null : null;
   const canAddChild = contextMenuNode?.status === 'completed';
 
+  function handleExport(format: CanvasExportFormat) {
+    const viewport = currentCanvasViewport(flow, workspaceRef.current);
+    if (!viewport) {
+      return;
+    }
+    const exportDocument = buildCanvasExportDocument(
+      {
+        nodes,
+        layouts: effectiveLayouts,
+        edges: graphEdges,
+        connections: effectiveConnections,
+        selectedIds,
+        highlightedIds: highlighted,
+        viewport
+      },
+      threadTitle
+    );
+    if (exportDocument.nodes.length === 0 && exportDocument.edges.length === 0) {
+      return;
+    }
+    const content =
+      format === 'svg'
+        ? renderCanvasExportSvg(exportDocument)
+        : renderCanvasExportPdf(exportDocument);
+    triggerDownload(
+      canvasExportFilename(threadTitle, format),
+      content,
+      format === 'svg' ? 'image/svg+xml; charset=utf-8' : 'application/pdf'
+    );
+  }
+
   return (
     <div className="canvas-workspace" ref={workspaceRef} aria-label="对话画布">
       <div className="canvas-flow-wrap">
@@ -789,7 +858,11 @@ function CanvasInner({
         ) : null}
       </div>
 
-      <CanvasControls hasSelection={selectedIds.length > 0} />
+      <CanvasControls
+        hasSelection={selectedIds.length > 0}
+        canExport={nodes.length > 0}
+        onExport={handleExport}
+      />
       {contextMenu && contextMenuNode ? (
         <div
           ref={contextMenuRef}

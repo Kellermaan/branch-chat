@@ -280,6 +280,7 @@ export function ConversationWorkspace({ detail, refetch }: ConversationWorkspace
             {view === 'canvas' ? (
               <CanvasWorkspace
                 nodes={detail.nodes}
+                threadTitle={detail.thread.title}
                 selectedIds={selectedIds}
                 generating={generating}
                 onSelectionChange={handleSelectionChange}

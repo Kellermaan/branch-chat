@@ -1,9 +1,15 @@
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { NodeView } from '@branch-chat/shared';
 import { CanvasWorkspace, type CanvasWorkspaceProps } from './CanvasWorkspace';
 import { canvasConnectionStorageKey, canvasLayoutStorageKey } from './canvas-layout';
+
+const triggerDownloadMock = vi.hoisted(() => vi.fn());
+
+vi.mock('../../lib/api', () => ({
+  triggerDownload: triggerDownloadMock
+}));
 
 const modelSnapshot = {
   modelId: '00000000-0000-4000-8000-000000000001',
@@ -97,6 +103,7 @@ function mockNodeRect(
 beforeEach(() => {
   vi.stubGlobal('ResizeObserver', ResizeObserverMock);
   window.localStorage.clear();
+  triggerDownloadMock.mockReset();
 });
 
 afterEach(() => {
@@ -621,4 +628,56 @@ describe('CanvasWorkspace', () => {
     fireEvent.keyDown(screen.getByLabelText('composer'), { key: 'Enter' });
     expect(onContinueSelected).toHaveBeenCalledTimes(1);
   });
+
+  it('disables current-view vector export when the canvas has no nodes', () => {
+    renderCanvas({ nodes: [], selectedIds: [] });
+
+    expect(screen.getByRole('button', { name: '导出当前视野为 SVG 矢量图' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: '导出当前视野为 PDF 矢量文档' })).toBeDisabled();
+  });
+
+  it('downloads the current viewport as SVG and PDF without changing selection or layout', async () => {
+    const threadId = '00000000-0000-4000-8000-000000000101';
+    const onSelectionChange = vi.fn();
+    renderCanvas({ threadTitle: 'Branch & Chat', onSelectionChange });
+
+    await screen.findByText('branch-a');
+    const workspace = document.querySelector('.canvas-workspace') as HTMLElement;
+    mockNodeRect(workspace, { left: 0, top: 0, width: 800, height: 500 });
+    const beforeTransforms = Array.from(document.querySelectorAll('.react-flow__node')).map(
+      (element) => (element as HTMLElement).style.transform
+    );
+
+    await userEvent.click(screen.getByRole('button', { name: '导出当前视野为 SVG 矢量图' }));
+    await waitFor(() => expect(triggerDownloadMock).toHaveBeenCalledTimes(1));
+    const [svgName, svgContent, svgMime] = triggerDownloadMock.mock.calls[0] as [
+      string,
+      string,
+      string
+    ];
+    expect(svgName).toMatch(/^Branch & Chat-当前视野-\d{4}-\d{2}-\d{2}\.svg$/);
+    expect(svgContent).toContain('<svg');
+    expect(svgContent).toContain('clipPath id="canvas-viewport-clip"');
+    expect(svgMime).toBe('image/svg+xml; charset=utf-8');
+
+    await userEvent.click(screen.getByRole('button', { name: '导出当前视野为 PDF 矢量文档' }));
+    await waitFor(() => expect(triggerDownloadMock).toHaveBeenCalledTimes(2));
+    const [pdfName, pdfContent, pdfMime] = triggerDownloadMock.mock.calls[1] as [
+      string,
+      string,
+      string
+    ];
+    expect(pdfName).toMatch(/^Branch & Chat-当前视野-\d{4}-\d{2}-\d{2}\.pdf$/);
+    expect(pdfContent.startsWith('%PDF-1.4')).toBe(true);
+    expect(pdfMime).toBe('application/pdf');
+
+    const afterTransforms = Array.from(document.querySelectorAll('.react-flow__node')).map(
+      (element) => (element as HTMLElement).style.transform
+    );
+    expect(afterTransforms).toEqual(beforeTransforms);
+    expect(onSelectionChange).not.toHaveBeenCalled();
+    expect(window.localStorage.getItem(canvasLayoutStorageKey(threadId))).toBeNull();
+    expect(window.localStorage.getItem(canvasConnectionStorageKey(threadId))).toBeNull();
+  });
+
 });
