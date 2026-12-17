@@ -51,7 +51,7 @@ Important constraints:
 - `threads.user_id` and `nodes.user_id` enforce account ownership.
 - A partial unique index allows at most one `generating` node per thread.
 - `node_sources` has a unique `(node_id, position)` and `(node_id, source_node_id)` pair.
-- A merge node has no `parent_id`; a normal root has no `parent_id`; other normal nodes require one.
+- A merge node has no `parent_id`; a thread may contain multiple normal root nodes with no `parent_id`; other normal nodes require one. Root nodes in the same thread are independent and have no edges between them.
 - Foreign keys are enabled on every SQLite connection.
 
 ## Context Model

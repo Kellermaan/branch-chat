@@ -55,7 +55,7 @@ The initial repository baseline had no application code and the local environmen
 
 ### Conversation graph and merge semantics
 
-- A thread has zero or one root node. Normal nodes have zero parents only when they are the root; otherwise one parent. Merge nodes have at least two ordered sources and no single parent.
+- A thread has zero roots when empty and one or more roots otherwise. Normal nodes have zero parents when they are roots; otherwise one parent. Root nodes in the same thread are independent and have no parent-child edges between them. Merge nodes have at least two ordered sources and no single parent.
 - Store merge sources in `node_sources` with a zero-based `position`. Source order is part of merge identity.
 - Only `completed` nodes can be parents, merge sources, or export targets.
 - A node's model snapshot, question, and answer are immutable after completion; only its title is mutable.
@@ -91,7 +91,7 @@ The initial repository baseline had no application code and the local environmen
 
 - Context and subtree Markdown are generated server-side from the same context and graph builders used for previews.
 - Account backup JSON contains threads, nodes, relationships, titles, statuses, model snapshots, usage, settings, and personal model metadata. It excludes keys, sessions, credentials, grants, and admin models.
-- Import validates version, shape, references, root uniqueness, DAG acyclicity, source counts, and ownership before replacing the account's workspace in one transaction. Personal model keys are cleared and must be re-entered.
+- Import validates version, shape, references, DAG acyclicity, source counts, and ownership before replacing the account's workspace in one transaction. Multiple roots in one thread are valid. Personal model keys are cleared and must be re-entered.
 - Summary generation is an export helper. It is not persisted as a node and never writes back to the canvas.
 
 ### Concurrency and API errors
