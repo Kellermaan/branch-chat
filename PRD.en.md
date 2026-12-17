@@ -384,7 +384,7 @@ P0 is a cloud-deployable desktop single-page application. Unauthenticated users 
 
 - Defaults to left-to-right progression; child branches from the same parent expand vertically.
 - Nodes are connected by directed edges; merge nodes show multiple incoming edges.
-- Supports zoom, pan, fit view, single selection, multi-select, and box selection; nodes can be dragged freely, and selected nodes can be resized by dragging edges or corners, with summary content adapting to available space; right-clicking a node opens the node action menu.
+- Supports zoom, pan, fit view, single selection, multi-select, and box selection; nodes can be dragged freely, and selected nodes can be resized by dragging edges or corners, with summary content adapting to available space; each edge's source and target endpoints can be adjusted by dragging connection handles on any of the four node sides, and handles can switch sides while dragging, with edges rerouting in real time; right-clicking a node opens the node action menu.
 
 **Node inspector**
 
@@ -538,6 +538,7 @@ P0 is a cloud-deployable desktop single-page application. Unauthenticated users 
 - FR-3.7 The outline displays node titles, statuses, and merge indicators in parent-child hierarchy; clicking a node centers the canvas on it and selects it.
 - FR-3.8 Nodes can be freely dragged; after selection, drag edges or corners to resize width and height within 180x108 to 560x480. Cards must allocate content space based on actual available width and height, keeping the title and question first; whenever space remains, show the answer summary and token information, and truncate only when content actually exceeds the boundary instead of hiding content solely because it falls into a lower density tier. Manual positions and sizes are stored per thread in the current browser and restored after refresh or reopening; they are not written to server thread data, exports, or account backups, and do not sync across devices.
 - FR-3.9 Support right-clicking a node to open a context menu with "Add child node" and "View details" actions. Only completed nodes can add child nodes; disable the corresponding item for unfinished nodes and explain why. The menu must select the right-clicked node and close when the user clicks outside, clicks an empty canvas area, or presses Escape.
+- FR-3.10 Each edge's source and target endpoints can be dragged independently among the top, right, bottom, and left sides of the corresponding node, and positioned along the current side. Connection handles store both their side and relative position along that side, so edges continue to follow the saved connection point when the node moves or resizes. Dragging a connection handle must not trigger node dragging or canvas panning. Connection handle positions are stored per thread in the current browser and restored after refresh or reopening; they are not written to server thread data, exports, or account backups, and do not sync across devices.
 
 ### FR-4 Multi-Select and Merge
 
@@ -661,6 +662,7 @@ The default node size is 238x118, and after selection it can be resized by dragg
 | `Cmd/Ctrl + click` | Add to or remove from multi-select |
 | Drag node | Freely move the node; edges update with position, and the current browser layout is saved when dragging ends |
 | Drag edge or corner of selected node | Resize node width and height; content adapts to size; does not trigger node dragging or canvas panning |
+| Drag edge connection handle | Switch the corresponding edge source or target among the node's top, right, bottom, and left sides, and position it along the current side; the edge reroutes in real time; does not trigger node dragging or canvas panning, and saves the current browser layout when dragging ends |
 | Right-click node | Select the node and open the node menu for "Add child node" or "View details"; disable "Add child node" for unfinished nodes |
 | Press Escape or click outside the menu | Close the node context menu without running a menu action |
 | Drag empty area | Pan the canvas |
@@ -893,6 +895,7 @@ All shortcuts must yield to text-editing behavior when an input has focus.
 | AC-41 | A thread has multiple nodes and the user selects one | Drag the node to change position, drag handles to resize, refresh the page, and add a new node | The node keeps its new position and size and edges update with position; size changes show or truncate title, question, answer summary, and token information according to actual available space without hiding content that still has room; layout is restored from the current browser after refresh; adding a new node does not reset existing layout |
 | AC-42 | A signed-in user | Click "Log out" in the account menu or on the unverified-account page | The current session is invalidated immediately, and the page settles on the login screen without returning to the workspace, repeating protected API requests, or flickering repeatedly |
 | AC-43 | The canvas contains both completed and unfinished nodes | Right-click a completed node and choose "Add child node", then right-click an unfinished node to inspect its menu; also choose "View details", click outside, and press Escape | The completed node opens the continue-question input; "Add child node" is disabled for the unfinished node with a reason; the menu can open the node inspector and close on outside click or Escape |
+| AC-44 | The canvas contains multiple edges | Drag both connection handles of an edge so they switch to different node sides and positions along those sides, then move and resize the related nodes and refresh the page | Both edge endpoints switch to the new sides and positions in real time and reroute according to the connection sides; after moving or resizing nodes, the edge still follows the saved sides and relative positions; after refresh, the connection sides and positions are restored from the current browser; server thread data, exports, and account backups remain unchanged |
 
 ---
 
@@ -905,7 +908,7 @@ The following slices are divided by user-verifiable capabilities and do not cons
 | S1 Accounts, models, and single chain | Registration and login, personal workspace, system/granted/user-owned models, admin grant console, first question, continue question, branching from any node | AC-01 to AC-06, AC-25 to AC-26, and AC-33 to AC-39 pass |
 | S2 Explicit merges | Multi-select, source ordering, common-context preview, independent merge model selection, merge question, nested merges | AC-07 to AC-12 and AC-40 pass |
 | S3 Context and retention | Context preview, budget warnings, Markdown, subtrees, summaries, account backup and restore | AC-13 to AC-21 pass |
-| S4 Cloud reliability and integrity | Outline, cross-device sync, concurrent conflicts, server-side generation, account security, privacy notices, and boundary handling | AC-22 to AC-24, AC-27 to AC-32, AC-41, and AC-43 pass |
+| S4 Cloud reliability and integrity | Outline, cross-device sync, concurrent conflicts, server-side generation, account security, privacy notices, and boundary handling | AC-22 to AC-24, AC-27 to AC-32, AC-41, AC-43, and AC-44 pass |
 
 ---
 

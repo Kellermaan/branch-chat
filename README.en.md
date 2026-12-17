@@ -143,7 +143,7 @@ The core model is a directed acyclic conversation graph rather than a linear cha
 |---|---|
 | Accounts and workspaces | Email registration, verification, login, logout, password recovery, account deletion, data export, account isolation, and cloud synchronization |
 | Nodes and generation | First question creates the root node, branching from completed nodes, server-side generation, stop, content retention on failure, and in-place retry |
-| Canvas and navigation | Automatic layout, node dragging and resizing, space-adaptive content, node context menu, ancestor-chain highlighting, multi-select, box selection, outline view, and node focusing |
+| Canvas and navigation | Automatic layout, node dragging and resizing, edge connection handle dragging across node sides, space-adaptive content, node context menu, ancestor-chain highlighting, multi-select, box selection, outline view, and node focusing |
 | Explicit merge | At least 2 sources, no upper limit on source count, source ordering, shared context preview, and nested merges |
 | Context and budget | Pre-send preview, sibling branch exclusion, token budget, 70% and 90% warnings, and over-budget blocking |
 | Model selection | System models, administrator-granted models, and user-owned models; independent model selection per node with the actual model recorded |
@@ -160,7 +160,7 @@ The core model is a directed acyclic conversation graph rather than a linear cha
 - System models and administrator-granted models use server-managed credentials; user-owned models use the user's own keys.
 - The admin console must not display user conversation content or user-owned model secrets.
 - Submission is blocked when the context budget exceeds the selected model's available input limit; other node management choices have no additional product restrictions.
-- Node position and size adjustments are stored per thread in the current browser; they do not modify thread data, exports, or account backups, and they are not synchronized across devices.
+- Node position, size, edge connection side, and connection handle adjustments are stored per thread in the current browser; they do not modify thread data, exports, or account backups, and they are not synchronized across devices.
 - P0 does not support offline editing. When the network is unavailable, prevent server writes and preserve the current page draft; when the page regains focus, refreshes, or the connection recovers, it reads the latest server data.
 
 ## Documentation
