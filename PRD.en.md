@@ -118,7 +118,7 @@ Because P0 does not collect remote behavioral data by default, task completion a
 - Account A cannot read or modify any data belonging to Account B through pages, APIs, or export features.
 - An exported account backup can be restored completely after clearing account data without losing nodes, relationships, titles, statuses, or usage information.
 - At a scale of 1,000 nodes in a single thread, canvas browsing, selection, and outline navigation remain usable.
-- Users can drag nodes to change relative positions, resize nodes to see more question and answer summary content according to available space, open a node context menu to add a child or view details, restore the layout in the current browser after refresh, and add new nodes without resetting existing manual layout.
+- Users can drag nodes to change relative positions, resize nodes to see more question and rendered Markdown answer summary content according to available space, open a node context menu to add a child or view details, see new child nodes placed near their parent without overlapping existing nodes, restore the layout in the current browser after refresh, and add new nodes without resetting existing manual layout.
 
 ### 3.3 Non-Goals
 
@@ -384,7 +384,7 @@ P0 is a cloud-deployable desktop single-page application. Unauthenticated users 
 
 - Defaults to left-to-right progression; child branches from the same parent expand vertically.
 - Nodes are connected by directed edges; merge nodes show multiple incoming edges.
-- Supports zoom, pan, fit view, single selection, multi-select, and box selection; nodes can be dragged freely, and selected nodes can be resized by dragging edges or corners, with summary content adapting to available space; each edge's source and target endpoints can be adjusted by dragging connection handles on any of the four node sides, and handles can switch sides while dragging, with edges rerouting in real time; right-clicking a node opens the node action menu.
+- Supports zoom, pan, fit view, single selection, multi-select, and box selection; nodes can be dragged freely, and selected nodes can be resized by dragging edges or corners, with answer summaries inside cards rendered as read-only Markdown and adapting to available space; new child nodes appear near the right side of their parent and avoid existing nodes; each edge's source and target endpoints can be adjusted by dragging connection handles on any of the four node sides, and handles can switch sides while dragging, with edges rerouting in real time; right-clicking a node opens the node action menu.
 
 **Node inspector**
 
@@ -530,13 +530,13 @@ P0 is a cloud-deployable desktop single-page application. Unauthenticated users 
 ### FR-3 Canvas and Navigation
 
 - FR-3.1 The canvas defaults to a left-to-right hierarchical layout; parent-child relationships are represented by directed edges, and merge nodes show multiple incoming edges.
-- FR-3.2 Support zoom, pan, and fit view; use automatic layout by default; when adding normal child nodes or merge nodes, position only the new node incrementally, preserving existing nodes' manual positions and sizes rather than rearranging the whole canvas.
+- FR-3.2 Support zoom, pan, and fit view; use automatic layout by default; when adding normal child nodes or merge nodes, position only the new node incrementally, preserving existing nodes' manual positions and sizes rather than rearranging the whole canvas. Place new normal child nodes near the right side of their parent, vertically aligned with the parent; place new merge nodes near the right side of their sources, vertically centered on the sources; new nodes must not overlap existing nodes and should shift vertically to the nearest free position on collision.
 - FR-3.3 Single-clicking a node selects it and highlights its ancestor chain; unrelated nodes are visually de-emphasized but not hidden.
 - FR-3.4 Support `Cmd/Ctrl + click` multi-select and `Shift + drag empty area` box selection; during multi-select, show a top action bar with valid source count, merge entry, and clear selection.
 - FR-3.5 Double-clicking a node opens the inspector; pressing Enter with a completed node selected opens the continue-question input. When focus is in an input field, Enter must not trigger canvas shortcuts.
 - FR-3.6 Support switching between canvas and outline views. The outline is always accessible from the top; after a thread reaches 50 nodes, recommend the outline with a non-blocking prompt.
 - FR-3.7 The outline displays node titles, statuses, and merge indicators in parent-child hierarchy; clicking a node centers the canvas on it and selects it.
-- FR-3.8 Nodes can be freely dragged; after selection, drag edges or corners to resize width and height within 180x108 to 560x480. Cards must allocate content space based on actual available width and height, keeping the title and question first; whenever space remains, show the answer summary and token information, and truncate only when content actually exceeds the boundary instead of hiding content solely because it falls into a lower density tier. Manual positions and sizes are stored per thread in the current browser and restored after refresh or reopening; they are not written to server thread data, exports, or account backups, and do not sync across devices.
+- FR-3.8 Nodes can be freely dragged; after selection, drag edges or corners to resize width and height within 180x108 to 560x480. Cards must allocate content space based on actual available width and height, keeping the title and question first; whenever space remains, show the rendered Markdown answer summary and token information, and truncate only when content actually exceeds the boundary instead of hiding content solely because it falls into a lower density tier. Render answer summaries as read-only Markdown with dangerous HTML and scripts sanitized, without showing raw Markdown markers. Manual positions and sizes are stored per thread in the current browser and restored after refresh or reopening; they are not written to server thread data, exports, or account backups, and do not sync across devices.
 - FR-3.9 Support right-clicking a node to open a context menu with "Add child node" and "View details" actions. Only completed nodes can add child nodes; disable the corresponding item for unfinished nodes and explain why. The menu must select the right-clicked node and close when the user clicks outside, clicks an empty canvas area, or presses Escape.
 - FR-3.10 Each edge's source and target endpoints can be dragged independently among the top, right, bottom, and left sides of the corresponding node, and positioned along the current side. Connection handles store both their side and relative position along that side, so edges continue to follow the saved connection point when the node moves or resizes. Dragging a connection handle must not trigger node dragging or canvas panning. Connection handle positions are stored per thread in the current browser and restored after refresh or reopening; they are not written to server thread data, exports, or account backups, and do not sync across devices.
 
@@ -647,12 +647,12 @@ Normal nodes and merge nodes share a stable card structure:
 | Area | Content |
 |---|---|
 | Top | Node type and status; merge nodes show a merge indicator |
-| Body | Show title, question summary, and answer summary based on actual available space; truncate only when space is insufficient |
+| Body | Show title, question summary, and rendered read-only Markdown answer summary based on actual available space; truncate only when space is insufficient |
 | Bottom | Short model name; token count when the node records token usage and width remains; source order during multi-select |
 | Selected state | Clear outline and resize handles; ancestor-chain edges bold and highlighted; unrelated nodes lower opacity but remain visible |
 | Merge state | Uses a distinct icon, source-count label, and border or side marker different from normal nodes; must not rely on color alone |
 
-The default node size is 238x118, and after selection it can be resized by dragging within 180x108 to 560x480. Content is allocated based on actual available width and height; compact, standard, expanded, and detailed densities only guide styling and must not hide content that still has space. Truncate only when content actually exceeds the card, and view full content in the inspector.
+The default node size is 238x118, and after selection it can be resized by dragging within 180x108 to 560x480. Content is allocated based on actual available width and height; compact, standard, expanded, and detailed densities only guide styling and must not hide content that still has space. Truncate only when content actually exceeds the card, and view full content in the inspector. Answer summaries render as read-only Markdown with dangerous HTML and scripts sanitized.
 
 ### 10.2 Selection and Canvas Gestures
 
@@ -896,6 +896,8 @@ All shortcuts must yield to text-editing behavior when an input has focus.
 | AC-42 | A signed-in user | Click "Log out" in the account menu or on the unverified-account page | The current session is invalidated immediately, and the page settles on the login screen without returning to the workspace, repeating protected API requests, or flickering repeatedly |
 | AC-43 | The canvas contains both completed and unfinished nodes | Right-click a completed node and choose "Add child node", then right-click an unfinished node to inspect its menu; also choose "View details", click outside, and press Escape | The completed node opens the continue-question input; "Add child node" is disabled for the unfinished node with a reason; the menu can open the node inspector and close on outside click or Escape |
 | AC-44 | The canvas contains multiple edges | Drag both connection handles of an edge so they switch to different node sides and positions along those sides, then move and resize the related nodes and refresh the page | Both edge endpoints switch to the new sides and positions in real time and reroute according to the connection sides; after moving or resizing nodes, the edge still follows the saved sides and relative positions; after refresh, the connection sides and positions are restored from the current browser; server thread data, exports, and account backups remain unchanged |
+| AC-45 | The canvas contains existing nodes and the parent node was manually moved or resized | Right-click the completed parent node and add a child node | The new child node appears near the right side of its parent and is vertically aligned with the parent without overlapping existing nodes; existing nodes keep their positions and sizes; the parent-child edge is visible without a long manual drag |
+| AC-46 | A node answer contains Markdown syntax such as headings, bold text, lists, and code blocks | View the node card on the canvas and resize the node | The card renders read-only Markdown without showing raw Markdown markers, and dangerous HTML or scripts do not execute; content is truncated to the available height when space is insufficient and reveals more rendered content when the node is enlarged |
 
 ---
 
@@ -908,7 +910,7 @@ The following slices are divided by user-verifiable capabilities and do not cons
 | S1 Accounts, models, and single chain | Registration and login, personal workspace, system/granted/user-owned models, admin grant console, first question, continue question, branching from any node | AC-01 to AC-06, AC-25 to AC-26, and AC-33 to AC-39 pass |
 | S2 Explicit merges | Multi-select, source ordering, common-context preview, independent merge model selection, merge question, nested merges | AC-07 to AC-12 and AC-40 pass |
 | S3 Context and retention | Context preview, budget warnings, Markdown, subtrees, summaries, account backup and restore | AC-13 to AC-21 pass |
-| S4 Cloud reliability and integrity | Outline, cross-device sync, concurrent conflicts, server-side generation, account security, privacy notices, and boundary handling | AC-22 to AC-24, AC-27 to AC-32, AC-41, AC-43, and AC-44 pass |
+| S4 Cloud reliability and integrity | Outline, cross-device sync, concurrent conflicts, server-side generation, account security, privacy notices, and boundary handling | AC-22 to AC-24, AC-27 to AC-32, AC-41, and AC-43 to AC-46 pass |
 
 ---
 
