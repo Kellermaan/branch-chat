@@ -121,14 +121,14 @@ export function DataPrivacySection({ online }: { online: boolean }) {
             <LockKeyhole size={17} aria-hidden="true" />
             <div>
               <strong>加密与运维访问</strong>
-              <p>P0 不提供端到端加密；部署方为运行、备份和故障排查具备必要的服务端数据访问能力。</p>
+              <p>当前版本不提供端到端加密；部署方为运行、备份和故障排查具备必要的服务端数据访问能力。</p>
             </div>
           </li>
           <li>
             <ShieldAlert size={17} aria-hidden="true" />
             <div>
               <strong>日志与追踪边界</strong>
-              <p>P0 不接入第三方广告或产品行为分析；服务端仅记录鉴权、审计、错误和计费所需元数据，默认不把完整提问、回答或密钥写入普通运行日志。</p>
+              <p>当前版本不接入第三方广告或产品行为分析；服务端仅记录鉴权、审计、错误和计费所需元数据，默认不把完整提问、回答或密钥写入普通运行日志。</p>
             </div>
           </li>
         </ul>

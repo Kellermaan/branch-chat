@@ -88,7 +88,7 @@ describe('SettingsPage', () => {
     expect(within(accountRegion).getByText('user@example.com')).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: '可用模型' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: '隐私与数据边界' })).toBeInTheDocument();
-    expect(screen.getByText(/P0 不提供端到端加密/)).toBeInTheDocument();
+    expect(screen.getByText(/当前版本不提供端到端加密/)).toBeInTheDocument();
     expect(screen.getByText(/系统模型和管理员授权模型使用部署方保存的凭据/)).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: '删除账号' })).toBeInTheDocument();
 

@@ -133,7 +133,7 @@ function DeleteNodeDialog({
         {preview.includesLongAnswer ? (
           <p className="conversation-dialog-note">该节点包含较长回答内容，删除后不可恢复。</p>
         ) : null}
-        <p className="conversation-dialog-note">删除后节点、子树和相连关系会一并移除，P0 不提供撤销。</p>
+        <p className="conversation-dialog-note">删除后节点、子树和相连关系会一并移除，当前版本不提供撤销。</p>
         {!online ? (
           <div className="conversation-alert conversation-alert-warning" role="status">
             <AlertTriangle size={15} aria-hidden="true" /> 当前离线，无法删除节点。
