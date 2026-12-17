@@ -677,14 +677,12 @@
   width: 100%;
   display: flex;
   align-items: flex-start;
-  gap: 8px;
+  gap: 6px;
   border: 1px solid transparent;
   border-radius: 6px;
   background: transparent;
   color: #26383d;
   padding: 8px 10px 8px calc(10px + var(--outline-depth, 0) * 16px);
-  text-align: left;
-  cursor: pointer;
 }
 
 .thread-outline-row:hover {
@@ -695,6 +693,50 @@
 .thread-outline-row-selected {
   border-color: #9ccfc7;
   background: #e6f3f1;
+}
+
+.thread-outline-toggle,
+.thread-outline-toggle-spacer {
+  width: 22px;
+  height: 22px;
+  flex: 0 0 auto;
+}
+
+.thread-outline-toggle {
+  display: inline-grid;
+  place-items: center;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: #617277;
+  padding: 0;
+  cursor: pointer;
+}
+
+.thread-outline-toggle:hover {
+  background: #dce9e9;
+  color: #173f3b;
+}
+
+.thread-outline-toggle:focus-visible,
+.thread-outline-select:focus-visible {
+  outline: 2px solid rgba(15, 118, 110, 0.35);
+  outline-offset: 1px;
+}
+
+.thread-outline-select {
+  min-width: 0;
+  flex: 1;
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: inherit;
+  padding: 0;
+  text-align: left;
+  cursor: pointer;
 }
 
 .thread-outline-indent {

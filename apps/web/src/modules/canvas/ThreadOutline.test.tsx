@@ -89,4 +89,77 @@ describe('ThreadOutline', () => {
     render(<ThreadOutline nodes={[]} selectedIds={[]} onSelectNode={vi.fn()} />);
     expect(screen.getByText('会话还没有节点。')).toBeInTheDocument();
   });
+
+  it('collapses and expands descendant rows per node without affecting other roots', () => {
+    const root = node('root', { title: 'Root topic', createdAt: '2026-12-16T00:00:01.000Z' });
+    const branch = node('branch', {
+      parentId: 'root',
+      title: 'Branch topic',
+      createdAt: '2026-12-16T00:00:02.000Z'
+    });
+    const leaf = node('leaf', {
+      parentId: 'branch',
+      title: 'Leaf topic',
+      createdAt: '2026-12-16T00:00:03.000Z'
+    });
+    const sibling = node('sibling', {
+      parentId: 'root',
+      title: 'Sibling topic',
+      createdAt: '2026-12-16T00:00:04.000Z'
+    });
+    const otherRoot = node('other-root', {
+      title: 'Other root',
+      createdAt: '2026-12-16T00:00:05.000Z'
+    });
+    const otherChild = node('other-child', {
+      parentId: 'other-root',
+      title: 'Other child',
+      createdAt: '2026-12-16T00:00:06.000Z'
+    });
+    const onSelectNode = vi.fn();
+
+    render(
+      <ThreadOutline
+        nodes={[root, branch, leaf, sibling, otherRoot, otherChild]}
+        selectedIds={[]}
+        onSelectNode={onSelectNode}
+      />
+    );
+
+    expect(screen.getByRole('button', { name: '隐藏 Root topic 的子节点' })).toHaveAttribute(
+      'aria-expanded',
+      'true'
+    );
+    expect(screen.queryByRole('button', { name: /隐藏 Leaf topic 的子节点/ })).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: '隐藏 Root topic 的子节点' }));
+
+    expect(screen.getByRole('button', { name: '展开 Root topic 的子节点' })).toHaveAttribute(
+      'aria-expanded',
+      'false'
+    );
+    expect(screen.queryByRole('button', { name: /^Branch topic/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Leaf topic/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Sibling topic/ })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^Other root/ })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^Other child/ })).toBeInTheDocument();
+    expect(onSelectNode).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole('button', { name: '展开 Root topic 的子节点' }));
+
+    expect(screen.getByRole('button', { name: /^Branch topic/ })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^Leaf topic/ })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^Sibling topic/ })).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: '隐藏 Branch topic 的子节点' }));
+
+    expect(screen.getByRole('button', { name: /^Root topic/ })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^Branch topic/ })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^Sibling topic/ })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Leaf topic/ })).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: '展开 Branch topic 的子节点' }));
+
+    expect(screen.getByRole('button', { name: /^Leaf topic/ })).toBeInTheDocument();
+  });
 });
