@@ -350,11 +350,11 @@ Branch Chat is a cloud-deployable desktop single-page application. Unauthenticat
 
 ```text
 +----------------------------------------------------------------------+
-| Top bar: Current thread | Canvas/Outline | New thread | Export | Sync | Account |
+| Top bar: Current thread | Canvas/Outline | New canvas | Export | Sync | Account |
 +--------------+---------------------------------------+---------------+
 | Threads      |                                       | Node inspector|
 |              |               Conversation canvas     |               |
-| + New thread |                                       | Title / Q&A   |
+| + New canvas |                                       | Title / Q&A   |
 |              |      [Node] -- [Node] -- [Node]       | Sources/Usage |
 | Thread A     |                 +-- [Node]            | Context preview|
 | Thread B     |                                       | Actions       |
@@ -369,14 +369,14 @@ Branch Chat is a cloud-deployable desktop single-page application. Unauthenticat
 **Thread sidebar**
 
 - Shows thread titles, last-updated times, node counts, and generation status.
-- Supports creating, switching, renaming, and deleting threads.
+- Supports creating new canvases, switching, renaming, and deleting threads.
 - Can be collapsed to give the canvas more space.
 - Shows the current account entry and logout action at the bottom.
 
 **Top bar**
 
 - Shows the current thread title and allows renaming it in place.
-- Provides canvas/outline switching, new thread, export, sync status, settings, and account menu entries.
+- Provides canvas/outline switching, new canvas, export, sync status, settings, and account menu entries.
 - Shows active generation status for the current thread without blocking users from viewing other nodes.
 
 **Conversation canvas**
