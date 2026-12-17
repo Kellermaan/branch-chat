@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-labelledby="title">
+  <title id="title">Branch Chat</title>
+  <rect width="128" height="128" rx="28" fill="#1e3a5f"/>
+  <g fill="none" stroke="#ffffff" stroke-width="11" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M38 30 16 94M38 30l22 64"/>
+    <path d="M102 30v64"/>
+  </g>
+  <g fill="#ffffff">
+    <circle cx="38" cy="30" r="10"/>
+    <circle cx="16" cy="94" r="10"/>
+    <circle cx="60" cy="94" r="10"/>
+    <circle cx="102" cy="30" r="10"/>
+    <circle cx="102" cy="94" r="10"/>
+    <circle cx="65" cy="62" r="3.5"/>
+    <circle cx="75" cy="62" r="3.5"/>
+    <circle cx="85" cy="62" r="3.5"/>
+  </g>
+  <circle cx="38" cy="70" r="4" fill="#ffffff"/>
+</svg>
