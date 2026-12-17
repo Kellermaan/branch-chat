@@ -843,6 +843,7 @@ All shortcuts must yield to text-editing behavior when an input has focus.
 | Compatibility | Latest two major versions of desktop Chrome, Safari, and Edge; minimum recommended viewport 1280x720 |
 | Usability | Core operations support keyboard use; focus is visible; status is not conveyed by color alone; system reduced-motion preferences are supported |
 | Language | UI and export templates use Simplified Chinese; user content and model answers retain their original language |
+| Branding | Browser tabs and bookmarks show a Branch Chat icon consistent with the branching-conversation theme; production deployments serve it from local static assets without relying on third-party CDNs |
 | Recoverability | Stop, failure, page close, or device switch does not damage the confirmed graph structure or saved conversation content |
 
 ---
@@ -897,6 +898,7 @@ All shortcuts must yield to text-editing behavior when an input has focus.
 | AC-44 | The canvas contains multiple edges | Drag both connection handles of an edge so they switch to different node sides and positions along those sides, then move and resize the related nodes and refresh the page | Both edge endpoints switch to the new sides and positions in real time and reroute according to the connection sides; after moving or resizing nodes, the edge still follows the saved sides and relative positions; after refresh, the connection sides and positions are restored from the current browser; server thread data, exports, and account backups remain unchanged |
 | AC-45 | The canvas contains existing nodes and the parent node was manually moved or resized | Right-click the completed parent node and add a child node | The new child node appears near the right side of its parent and is vertically aligned with the parent without overlapping existing nodes; existing nodes keep their positions and sizes; the parent-child edge is visible without a long manual drag |
 | AC-46 | A node answer contains Markdown syntax such as headings, bold text, lists, and code blocks | View the node card on the canvas and resize the node | The card renders read-only Markdown without showing raw Markdown markers, and dangerous HTML or scripts do not execute; content is truncated to the available height when space is insufficient and reveals more rendered content when the node is enlarged |
+| AC-47 | The application has been built for production and deployed | Open the login page and workspace in a browser, inspect the tab icon, and request the icon asset directly | The browser tab shows the Branch Chat branching-node icon; the icon is served locally by the deployed site and returns successfully without relying on an external CDN; signed-out and signed-in pages show the same icon |
 
 ---
 
@@ -909,7 +911,7 @@ The following slices are divided by user-verifiable capabilities and do not cons
 | S1 Accounts, models, and single chain | Registration and login, personal workspace, system/granted/user-owned models, admin grant console, first question, continue question, branching from any node | AC-01 to AC-06, AC-25 to AC-26, and AC-33 to AC-39 pass |
 | S2 Explicit merges | Multi-select, source ordering, common-context preview, independent merge model selection, merge question, nested merges | AC-07 to AC-12 and AC-40 pass |
 | S3 Context and retention | Context preview, budget warnings, Markdown, subtrees, summaries, account backup and restore | AC-13 to AC-21 pass |
-| S4 Cloud reliability and integrity | Outline, cross-device sync, concurrent conflicts, server-side generation, account security, privacy notices, and boundary handling | AC-22 to AC-24, AC-27 to AC-32, AC-41, and AC-43 to AC-46 pass |
+| S4 Cloud reliability and integrity | Outline, cross-device sync, concurrent conflicts, server-side generation, account security, privacy notices, and boundary handling | AC-22 to AC-24, AC-27 to AC-32, AC-41, and AC-43 to AC-47 pass |
 
 ---
 
