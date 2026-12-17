@@ -1,0 +1,33 @@
+services:
+  branch-chat:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: "branch-chat:${BRANCH_CHAT_VERSION:-latest}"
+    restart: unless-stopped
+    init: true
+    stop_grace_period: 15s
+    ports:
+      - "${BRANCH_CHAT_PORT:-3001}:3001"
+    environment:
+      NODE_ENV: production
+      PORT: "3001"
+      DATABASE_PATH: /data/branch-chat.sqlite
+      APP_ORIGIN: "${APP_ORIGIN:?APP_ORIGIN must be set}"
+      SESSION_COOKIE_SECURE: "${SESSION_COOKIE_SECURE:-true}"
+      SESSION_TTL_DAYS: "${SESSION_TTL_DAYS:-30}"
+      APP_ENCRYPTION_KEY: "${APP_ENCRYPTION_KEY:?APP_ENCRYPTION_KEY must be set}"
+      ADMIN_EMAIL: "${ADMIN_EMAIL:?ADMIN_EMAIL must be set}"
+      ADMIN_PASSWORD: "${ADMIN_PASSWORD:?ADMIN_PASSWORD must be set}"
+      EMAIL_DELIVERY_MODE: smtp
+      EMAIL_FROM: "${EMAIL_FROM:?EMAIL_FROM must be set}"
+      SMTP_HOST: "${SMTP_HOST:?SMTP_HOST must be set}"
+      SMTP_PORT: "${SMTP_PORT:-587}"
+      SMTP_USER: "${SMTP_USER:-}"
+      SMTP_PASSWORD: "${SMTP_PASSWORD:-}"
+      SMTP_SECURE: "${SMTP_SECURE:-false}"
+    volumes:
+      - branch-chat-data:/data
+
+volumes:
+  branch-chat-data:
