@@ -63,6 +63,26 @@ describe('production web hosting', () => {
     expect(apiMissing.body.error.code).toBe('NOT_FOUND');
   });
 
+  it('serves browser icon assets from the built web root', async () => {
+    const webDistPath = mkdtempSync(path.join(tmpdir(), 'branch-chat-web-icons-'));
+    const svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"></svg>';
+    const ico = Buffer.from([0x00, 0x00, 0x01, 0x00, 0x01, 0x00]);
+    writeFileSync(path.join(webDistPath, 'index.html'), '<!doctype html><title>Branch Chat</title>');
+    writeFileSync(path.join(webDistPath, 'favicon.svg'), svg);
+    writeFileSync(path.join(webDistPath, 'favicon.ico'), ico);
+    const app = createProductionApp(webDistPath);
+
+    const svgResponse = await request(app).get('/favicon.svg').set('Accept', 'text/html');
+    expect(svgResponse.status).toBe(200);
+    expect(svgResponse.headers['content-type']).toContain('image/svg+xml');
+    expect(Buffer.from(svgResponse.body).toString('utf8')).toBe(svg);
+
+    const icoResponse = await request(app).get('/favicon.ico').set('Accept', 'text/html');
+    expect(icoResponse.status).toBe(200);
+    expect(icoResponse.headers['content-type']).toMatch(/^image\/(?:x-icon|vnd\.microsoft\.icon)/);
+    expect(Number(icoResponse.headers['content-length'])).toBe(ico.length);
+  });
+
   it('fails fast when the production web build is missing', () => {
     const emptyDirectory = mkdtempSync(path.join(tmpdir(), 'branch-chat-empty-web-'));
     expect(() => createProductionApp(emptyDirectory)).toThrow('Built web application not found');
