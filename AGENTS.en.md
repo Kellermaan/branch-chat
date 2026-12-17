@@ -282,6 +282,8 @@ Reviewers should be able to read the PR in commit order without guessing module 
 - The PRD records only product goals, behavior, boundaries, and acceptance criteria; do not add implementation details.
 - Long-lived engineering decisions such as architecture, database, authentication, task queues, and synchronization conflict strategies belong in ADRs.
 - Update API contracts, data migrations, deployment variables, and operational procedures alongside related changes.
+- Every documentation change must update both the Chinese and English versions in the same commit (for example, `PRD.md` and `PRD.en.md`, `README.md` and `README.en.md`, or `AGENTS.md` and `AGENTS.en.md`); submitting only one language is forbidden.
+- New documentation must provide both Chinese and English versions with mutually linked language-switch entries at the top; do not submit or declare completion when either language is missing.
 - Changes to this file must use a separate `docs` commit and must not be mixed with business code.
 
 ---
@@ -422,7 +424,7 @@ Before declaring a task complete, confirm each item:
 - [ ] Administrator permissions, model grants, node model snapshots, and model secret isolation were checked.
 - [ ] Loading, empty, error, offline, unauthorized, and conflict states were checked.
 - [ ] Data migrations, export formats, or API changes include compatibility and rollback notes.
-- [ ] Documentation, ADRs, or deployment configuration were updated as needed.
+- [ ] Documentation, ADRs, or deployment configuration were updated as needed; every documentation change was synchronized across Chinese and English, and new documents include bidirectional language-switch links.
 - [ ] There is no debug code, temporary secret, real user data, or task-unrelated TODO.
 - [ ] Existing uncommitted user changes were not overwritten or reverted.
 - [ ] The final summary includes the change summary, validation results, and remaining risks.
