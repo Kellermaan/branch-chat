@@ -888,6 +888,7 @@ All shortcuts must yield to text-editing behavior when an input has focus.
 | AC-39 | Admin signs in to the admin console | Attempt to view user conversation content or user-owned model keys | The console provides no entry, the API denies access, and no content is leaked |
 | AC-40 | Two completed branches exist | Change the model in the merge panel to one different from the source nodes and submit | The merge node records the selected model; source node model records remain unchanged; budget is calculated for the merge node's selected model |
 | AC-41 | A thread has multiple nodes and the user selects one | Drag the node to change position, drag handles to resize, refresh the page, and add a new node | The node keeps its new position and size and edges update with position; size changes display the corresponding density of question, answer summary, and token information; layout is restored from the current browser after refresh; adding a new node does not reset existing layout |
+| AC-42 | A signed-in user | Click "Log out" in the account menu or on the unverified-account page | The current session is invalidated immediately, and the page settles on the login screen without returning to the workspace, repeating protected API requests, or flickering repeatedly |
 
 ---
 
