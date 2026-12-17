@@ -51,10 +51,10 @@ export function ThreadSidebar({
           className="thread-create-button"
           onClick={onCreate}
           disabled={creating || !online}
-          title={!online ? '当前离线，无法创建会话' : '新建会话'}
+          title={!online ? '当前离线，无法创建画布' : '新建画布'}
         >
           {creating ? <LoaderCircle className="workspace-spin" size={16} aria-hidden="true" /> : <Plus size={16} aria-hidden="true" />}
-          {creating ? '正在创建…' : '新建会话'}
+          {creating ? '正在创建…' : '新建画布'}
         </button>
       </div>
       {!online ? (

@@ -158,7 +158,7 @@ describe('workspace threads', () => {
     expect(await screen.findByRole('heading', { name: 'Alpha thread' })).toBeInTheDocument();
     expect(await screen.findByText('离线')).toBeInTheDocument();
     expect(screen.getByText(/当前离线，无法创建、重命名或删除会话/)).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: '新建会话' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: '新建画布' })).toBeDisabled();
     expect(screen.getByRole('button', { name: '重命名当前会话' })).toBeDisabled();
     expect(screen.getByRole('button', { name: '删除当前会话' })).toBeDisabled();
     expect(screen.getByRole('button', { name: `重命名 ${threadA.title}` })).toBeDisabled();
