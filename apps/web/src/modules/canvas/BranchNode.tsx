@@ -1,4 +1,4 @@
-import { Handle, Position, type Node, type NodeProps } from '@xyflow/react';
+import { Handle, NodeResizer, Position, type Node, type NodeProps } from '@xyflow/react';
 import {
   CheckCircle2,
   CircleAlert,
@@ -9,7 +9,16 @@ import {
   XCircle
 } from 'lucide-react';
 import { NODE_STATUS_LABELS, type NodeStatus, type NodeView } from '@branch-chat/shared';
-import { truncateText } from '../../lib/format';
+import { formatNumber, truncateText } from '../../lib/format';
+import {
+  CANVAS_NODE_HEIGHT,
+  CANVAS_NODE_MAX_HEIGHT,
+  CANVAS_NODE_MAX_WIDTH,
+  CANVAS_NODE_MIN_HEIGHT,
+  CANVAS_NODE_MIN_WIDTH,
+  CANVAS_NODE_WIDTH,
+  canvasNodeContentDensity
+} from './graph-model';
 
 export type CanvasVisualState = 'selected' | 'ancestor' | 'normal' | 'dimmed';
 
@@ -38,49 +47,81 @@ export function NodeStatusIcon({ status }: { status: NodeStatus }) {
   return <CircleAlert size={13} aria-hidden="true" />;
 }
 
-export function BranchNode({ data }: NodeProps<BranchFlowNode>) {
+export function BranchNode({ data, width, height }: NodeProps<BranchFlowNode>) {
   const { node, visualState, selectionIndex, hasIncoming } = data;
   const isMerge = node.kind === 'merge';
+  const density = canvasNodeContentDensity(
+    width ?? CANVAS_NODE_WIDTH,
+    height ?? CANVAS_NODE_HEIGHT
+  );
+  const questionPreview = truncateText(node.question, 600);
+  const answerPreview = node.answer ? truncateText(node.answer, 900) : '';
+  const showAnswer = answerPreview.length > 0 && (density === 'expanded' || density === 'detailed');
+  const tokenTotal = (node.promptTokens ?? 0) + (node.completionTokens ?? 0);
+  const showTokens =
+    (density === 'expanded' || density === 'detailed') &&
+    (node.promptTokens !== null || node.completionTokens !== null);
   return (
-    <div
-      className={`canvas-node canvas-node-${node.status} canvas-node-${visualState} ${isMerge ? 'canvas-node-merge' : ''}`}
-      data-node-id={node.id}
-      data-node-kind={node.kind}
-      data-node-status={node.status}
-      data-visual-state={visualState}
-    >
-      {hasIncoming ? (
+    <>
+      <NodeResizer
+        isVisible={visualState === 'selected'}
+        minWidth={CANVAS_NODE_MIN_WIDTH}
+        minHeight={CANVAS_NODE_MIN_HEIGHT}
+        maxWidth={CANVAS_NODE_MAX_WIDTH}
+        maxHeight={CANVAS_NODE_MAX_HEIGHT}
+        color="#0f766e"
+        handleClassName="canvas-node-resize-handle"
+        lineClassName="canvas-node-resize-line"
+      />
+      <div
+        className={`canvas-node canvas-node-${node.status} canvas-node-${visualState} canvas-node-density-${density} ${isMerge ? 'canvas-node-merge' : ''}`}
+        data-node-id={node.id}
+        data-node-kind={node.kind}
+        data-node-status={node.status}
+        data-visual-state={visualState}
+        data-content-density={density}
+      >
+        {hasIncoming ? (
+          <Handle
+            type="target"
+            position={Position.Left}
+            isConnectable={false}
+            className="canvas-node-handle"
+          />
+        ) : null}
+        <div className="canvas-node-head">
+          <span className="canvas-node-kind">
+            {isMerge ? <GitMerge size={13} aria-hidden="true" /> : <MessageSquare size={13} aria-hidden="true" />}
+            <span className="canvas-node-kind-label">{isMerge ? '合并节点' : '对话节点'}</span>
+          </span>
+          <span className={`canvas-node-status canvas-node-status-${node.status}`}>
+            <NodeStatusIcon status={node.status} />
+            <span className="canvas-node-status-label">{NODE_STATUS_LABELS[node.status]}</span>
+          </span>
+        </div>
+        <div className="canvas-node-body">
+          <strong className="canvas-node-title" title={node.title}>{node.title}</strong>
+          <p className="canvas-node-question" title={node.question}>{questionPreview}</p>
+          {showAnswer ? (
+            <p className="canvas-node-answer" title={node.answer}>{answerPreview}</p>
+          ) : null}
+        </div>
+        <div className="canvas-node-foot">
+          <span className="canvas-node-model" title={node.modelSnapshot.name}>{node.modelSnapshot.name}</span>
+          {showTokens ? (
+            <span className="canvas-node-tokens">{formatNumber(tokenTotal)} tokens</span>
+          ) : null}
+          {selectionIndex !== null ? (
+            <span className="canvas-node-order" aria-label={`合并来源顺序 ${selectionIndex}`}>{selectionIndex}</span>
+          ) : null}
+        </div>
         <Handle
-          type="target"
-          position={Position.Left}
+          type="source"
+          position={Position.Right}
           isConnectable={false}
           className="canvas-node-handle"
         />
-      ) : null}
-      <div className="canvas-node-head">
-        <span className="canvas-node-kind">
-          {isMerge ? <GitMerge size={13} aria-hidden="true" /> : <MessageSquare size={13} aria-hidden="true" />}
-          {isMerge ? '合并节点' : '对话节点'}
-        </span>
-        <span className={`canvas-node-status canvas-node-status-${node.status}`}>
-          <NodeStatusIcon status={node.status} />
-          {NODE_STATUS_LABELS[node.status]}
-        </span>
       </div>
-      <strong className="canvas-node-title" title={node.title}>{node.title}</strong>
-      <p className="canvas-node-question" title={node.question}>{truncateText(node.question, 80)}</p>
-      <div className="canvas-node-foot">
-        <span className="canvas-node-model" title={node.modelSnapshot.name}>{node.modelSnapshot.name}</span>
-        {selectionIndex !== null ? (
-          <span className="canvas-node-order" aria-label={`合并来源顺序 ${selectionIndex}`}>{selectionIndex}</span>
-        ) : null}
-      </div>
-      <Handle
-        type="source"
-        position={Position.Right}
-        isConnectable={false}
-        className="canvas-node-handle"
-      />
-    </div>
+    </>
   );
 }

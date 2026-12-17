@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { NodeView } from '@branch-chat/shared';
 import { CanvasWorkspace, type CanvasWorkspaceProps } from './CanvasWorkspace';
+import { canvasLayoutStorageKey } from './canvas-layout';
 
 const modelSnapshot = {
   modelId: '00000000-0000-4000-8000-000000000001',
@@ -75,10 +76,12 @@ class ResizeObserverMock {
 
 beforeEach(() => {
   vi.stubGlobal('ResizeObserver', ResizeObserverMock);
+  window.localStorage.clear();
 });
 
 afterEach(() => {
   cleanup();
+  window.localStorage.clear();
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
 });
@@ -91,6 +94,70 @@ describe('CanvasWorkspace', () => {
     expect(document.querySelector('[data-node-id="branch-a"]')).toHaveAttribute('data-visual-state', 'selected');
     expect(document.querySelector('[data-node-id="root"]')).toHaveAttribute('data-visual-state', 'ancestor');
     expect(document.querySelector('[data-node-id="branch-b"]')).toHaveAttribute('data-visual-state', 'dimmed');
+  });
+
+  it('enables node dragging and exposes resize handles only for the selected node', async () => {
+    renderCanvas();
+
+    await screen.findByText('branch-a');
+    const selectedNode = document.querySelector('.react-flow__node[data-id="branch-a"]');
+    const unselectedNode = document.querySelector('.react-flow__node[data-id="branch-b"]');
+
+    expect(selectedNode).toHaveClass('draggable');
+    expect(selectedNode?.querySelector('.canvas-node-resize-handle')).toBeInTheDocument();
+    expect(selectedNode?.querySelectorAll('.canvas-node-resize-handle')).toHaveLength(4);
+    expect(unselectedNode?.querySelector('.canvas-node-resize-handle')).toBeNull();
+  });
+
+  it('restores a saved node size and reveals more content when the node is expanded', async () => {
+    const threadId = '00000000-0000-4000-8000-000000000101';
+    window.localStorage.setItem(
+      canvasLayoutStorageKey(threadId),
+      JSON.stringify({
+        'branch-a': { x: 420, y: 240, width: 380, height: 250 }
+      })
+    );
+
+    renderCanvas();
+
+    await screen.findByText('branch-a');
+    const node = document.querySelector('[data-node-id="branch-a"]');
+    expect(node).toHaveAttribute('data-content-density', 'detailed');
+    expect(node).toHaveClass('canvas-node-density-detailed');
+    expect(screen.getByText('Answer branch-a')).toBeInTheDocument();
+    expect(node?.closest('.react-flow__node')).toHaveStyle({ width: '380px', height: '250px' });
+  });
+
+  it('keeps saved manual positions and sizes when a new merge node is added', async () => {
+    const threadId = '00000000-0000-4000-8000-000000000101';
+    window.localStorage.setItem(
+      canvasLayoutStorageKey(threadId),
+      JSON.stringify({
+        root: { x: 0, y: 0, width: 238, height: 118 },
+        'branch-a': { x: 420, y: 240, width: 380, height: 250 },
+        'branch-b': { x: 0, y: 160, width: 238, height: 118 }
+      })
+    );
+    const { props, rerender } = renderCanvas();
+    await screen.findByText('branch-a');
+
+    const merge = node('merge', {
+      kind: 'merge',
+      title: 'Merge branch',
+      sources: [
+        { nodeId: 'branch-a', title: 'branch-a', position: 1, status: 'completed' },
+        { nodeId: 'branch-b', title: 'branch-b', position: 2, status: 'completed' }
+      ]
+    });
+    rerender(<CanvasWorkspace {...props} nodes={[...props.nodes, merge]} />);
+
+    await screen.findByText('Merge branch');
+    const branchNode = document.querySelector('.react-flow__node[data-id="branch-a"]');
+    expect(branchNode).toHaveStyle({
+      width: '380px',
+      height: '250px',
+      transform: 'translate(420px, 240px)'
+    });
   });
 
   it('offers merge only when two completed nodes are selected', async () => {

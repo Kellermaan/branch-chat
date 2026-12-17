@@ -33,11 +33,6 @@
   box-shadow: 0 0 0 3px rgba(15, 118, 110, 0.28);
 }
 
-.canvas-flow-wrap .react-flow__node-branchNode {
-  width: 238px;
-  height: 118px;
-}
-
 .canvas-flow-wrap .react-flow__edge-path {
   transition: stroke 0.14s ease, stroke-width 0.14s ease, opacity 0.14s ease;
 }
@@ -52,6 +47,8 @@
   position: relative;
   width: 100%;
   height: 100%;
+  min-width: 0;
+  min-height: 0;
   display: flex;
   flex-direction: column;
   gap: 4px;
@@ -62,8 +59,13 @@
   color: #24363b;
   padding: 9px 11px;
   box-shadow: 0 2px 8px rgba(23, 33, 38, 0.06);
-  cursor: pointer;
+  cursor: grab;
   transition: border-color 0.14s ease, box-shadow 0.14s ease, opacity 0.14s ease;
+}
+
+.canvas-flow-wrap .react-flow__node.dragging .canvas-node {
+  cursor: grabbing;
+  box-shadow: 0 8px 20px rgba(23, 33, 38, 0.16);
 }
 
 .canvas-node:hover {
@@ -158,12 +160,21 @@
   color: #a44a0c;
 }
 
+.canvas-node-body {
+  min-height: 0;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  overflow: hidden;
+}
+
 .canvas-node-title {
   display: -webkit-box;
   overflow: hidden;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
-  min-height: 34px;
+  min-height: 0;
   color: #172126;
   font-size: 13px;
   font-weight: 700;
@@ -174,11 +185,59 @@
 .canvas-node-question {
   margin: 0;
   overflow: hidden;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 1;
   color: #607277;
   font-size: 11px;
   line-height: 1.4;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+
+.canvas-node-answer {
+  margin: 0;
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 1;
+  color: #4d6267;
+  font-size: 11px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+
+.canvas-node-density-compact .canvas-node-kind-label {
+  display: none;
+}
+
+.canvas-node-density-compact .canvas-node-title {
+  -webkit-line-clamp: 1;
+}
+
+.canvas-node-density-standard .canvas-node-title {
+  -webkit-line-clamp: 2;
+}
+
+.canvas-node-density-expanded .canvas-node-title {
+  -webkit-line-clamp: 3;
+}
+
+.canvas-node-density-detailed .canvas-node-title {
+  -webkit-line-clamp: 4;
+}
+
+.canvas-node-density-expanded .canvas-node-question {
+  -webkit-line-clamp: 2;
+}
+
+.canvas-node-density-detailed .canvas-node-question {
+  -webkit-line-clamp: 3;
+}
+
+.canvas-node-density-detailed .canvas-node-answer {
+  -webkit-line-clamp: 3;
 }
 
 .canvas-node-foot {
@@ -196,6 +255,13 @@
   color: #627479;
   font-size: 10px;
   text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.canvas-node-tokens {
+  flex: 0 0 auto;
+  color: #627479;
+  font-size: 10px;
   white-space: nowrap;
 }
 
@@ -223,6 +289,22 @@
 .canvas-node-selected .canvas-node-handle {
   background: #0f766e !important;
   opacity: 1;
+}
+
+.canvas-flow-wrap .react-flow__resize-control {
+  z-index: 4;
+}
+
+.canvas-node-resize-line {
+  border-color: rgba(15, 118, 110, 0.72);
+}
+
+.canvas-node-resize-handle {
+  width: 10px;
+  height: 10px;
+  border: 2px solid #ffffff;
+  border-radius: 3px;
+  background: #0f766e;
 }
 
 .canvas-top-overlays {

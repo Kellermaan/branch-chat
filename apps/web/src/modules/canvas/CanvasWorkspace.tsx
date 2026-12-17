@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import {
   Background,
   BackgroundVariant,
@@ -10,6 +10,7 @@ import {
   useReactFlow,
   type Edge,
   type NodeChangeset,
+  type OnNodeDrag,
   type NodeTypes
 } from '@xyflow/react';
 import { GitMerge, ListTree, LocateFixed, Maximize2, X, ZoomIn, ZoomOut } from 'lucide-react';
@@ -21,9 +22,16 @@ import {
   CANVAS_NODE_WIDTH,
   highlightedNodeIds,
   layoutGraph,
-  selectionHasNewMerge,
+  type CanvasNodeLayout,
+  type GraphNodeSize,
   type GraphPosition
 } from './graph-model';
+import {
+  applyCanvasLayoutChanges,
+  readCanvasLayout,
+  writeCanvasLayout,
+  type CanvasLayoutMap
+} from './canvas-layout';
 import '@xyflow/react/dist/style.css';
 import './canvas.css';
 
@@ -60,6 +68,14 @@ function isEditableTarget(target: EventTarget | null): boolean {
 
 function sameIds(left: string[], right: string[]): boolean {
   return left.length === right.length && left.every((id, index) => id === right[index]);
+}
+
+function toPositionMap(layouts: Iterable<[string, CanvasNodeLayout]>): Map<string, GraphPosition> {
+  const positions = new Map<string, GraphPosition>();
+  for (const [nodeId, layout] of layouts) {
+    positions.set(nodeId, { x: layout.x, y: layout.y });
+  }
+  return positions;
 }
 
 function FlowViewportController({
@@ -99,9 +115,11 @@ function FlowViewportController({
       return;
     }
     lastFocusNonceRef.current = focusRequest.nonce;
+    const width = node.width ?? node.measured?.width ?? CANVAS_NODE_WIDTH;
+    const height = node.height ?? node.measured?.height ?? CANVAS_NODE_HEIGHT;
     void flow.setCenter(
-      node.position.x + CANVAS_NODE_WIDTH / 2,
-      node.position.y + CANVAS_NODE_HEIGHT / 2,
+      node.position.x + width / 2,
+      node.position.y + height / 2,
       { zoom: 1, duration: 220 }
     );
   }, [flow, focusRequest, initialized]);
@@ -137,9 +155,11 @@ function CanvasControls({ hasSelection }: { hasSelection: boolean }) {
           if (!selected) {
             return;
           }
+          const width = selected.width ?? selected.measured?.width ?? CANVAS_NODE_WIDTH;
+          const height = selected.height ?? selected.measured?.height ?? CANVAS_NODE_HEIGHT;
           void flow.setCenter(
-            selected.position.x + CANVAS_NODE_WIDTH / 2,
-            selected.position.y + CANVAS_NODE_HEIGHT / 2,
+            selected.position.x + width / 2,
+            selected.position.y + height / 2,
             { zoom: 1, duration: 200 }
           );
         }}
@@ -203,20 +223,57 @@ function CanvasInner({
   emptyState,
   shortcutsEnabled = true
 }: CanvasWorkspaceProps) {
-  const previousPositionsRef = useRef<Map<string, GraphPosition>>(new Map());
-  const previousMergeIdsRef = useRef<Set<string>>(new Set());
-  const previousNodes = previousPositionsRef.current;
-  const previousMergeIds = previousMergeIdsRef.current;
-  const hasNewMerge = selectionHasNewMerge(nodes, previousMergeIds);
-  const layout = useMemo(
-    () => layoutGraph(nodes, hasNewMerge ? undefined : previousNodes),
-    [hasNewMerge, nodes, previousNodes]
+  const threadId = nodes[0]?.threadId ?? '';
+  const [layoutOverrides, setLayoutOverrides] = useState<CanvasLayoutMap>(() => readCanvasLayout(threadId));
+  const loadedThreadIdRef = useRef(threadId);
+  const previousPositionsRef = useRef<Map<string, GraphPosition>>(
+    toPositionMap(Object.entries(layoutOverrides))
   );
 
   useEffect(() => {
-    previousPositionsRef.current = layout.positions;
-    previousMergeIdsRef.current = new Set(nodes.filter((node) => node.kind === 'merge').map((node) => node.id));
-  }, [layout.positions, nodes]);
+    if (loadedThreadIdRef.current === threadId) {
+      return;
+    }
+    loadedThreadIdRef.current = threadId;
+    const stored = readCanvasLayout(threadId);
+    previousPositionsRef.current = toPositionMap(Object.entries(stored));
+    setLayoutOverrides(stored);
+  }, [threadId]);
+
+  const manualSizes = useMemo<Map<string, GraphNodeSize>>(() => {
+    const sizes = new Map<string, GraphNodeSize>();
+    for (const [nodeId, layout] of Object.entries(layoutOverrides)) {
+      sizes.set(nodeId, { width: layout.width, height: layout.height });
+    }
+    return sizes;
+  }, [layoutOverrides]);
+  const layout = useMemo(
+    () => layoutGraph(nodes, previousPositionsRef.current, manualSizes),
+    [manualSizes, nodes]
+  );
+  const effectiveLayouts = useMemo(() => {
+    const layouts = new Map<string, CanvasNodeLayout>();
+    for (const node of nodes) {
+      const override = layoutOverrides[node.id];
+      if (override) {
+        layouts.set(node.id, override);
+        continue;
+      }
+      const position = layout.positions.get(node.id) ?? { x: 0, y: 0 };
+      layouts.set(node.id, {
+        ...position,
+        width: CANVAS_NODE_WIDTH,
+        height: CANVAS_NODE_HEIGHT
+      });
+    }
+    return layouts;
+  }, [layout.positions, layoutOverrides, nodes]);
+  const effectiveLayoutsRef = useRef(effectiveLayouts);
+
+  useEffect(() => {
+    effectiveLayoutsRef.current = effectiveLayouts;
+    previousPositionsRef.current = toPositionMap(effectiveLayouts.entries());
+  }, [effectiveLayouts]);
 
   const nodeMap = useMemo(() => new Map(nodes.map((node) => [node.id, node])), [nodes]);
   const highlighted = useMemo(() => highlightedNodeIds(nodes, selectedIds), [nodes, selectedIds]);
@@ -226,7 +283,12 @@ function CanvasInner({
   const flowNodes = useMemo<BranchFlowNode[]>(
     () =>
       nodes.map((node) => {
-        const position = layout.positions.get(node.id) ?? { x: 0, y: 0 };
+        const nodeLayout = effectiveLayouts.get(node.id) ?? {
+          x: 0,
+          y: 0,
+          width: CANVAS_NODE_WIDTH,
+          height: CANVAS_NODE_HEIGHT
+        };
         const selected = selectedSet.has(node.id);
         const visualState = selected
           ? 'selected'
@@ -239,15 +301,19 @@ function CanvasInner({
         return {
           id: node.id,
           type: 'branchNode',
-          position,
+          position: { x: nodeLayout.x, y: nodeLayout.y },
+          width: nodeLayout.width,
+          height: nodeLayout.height,
+          // Keep controlled re-renders from dropping measured dimensions before the next observer update.
+          measured: { width: nodeLayout.width, height: nodeLayout.height },
           data: {
             node,
             visualState,
             selectionIndex,
             hasIncoming: Boolean(node.parentId || node.sources.length > 0)
           },
-          style: { width: CANVAS_NODE_WIDTH, height: CANVAS_NODE_HEIGHT },
-          draggable: false,
+          style: { width: nodeLayout.width, height: nodeLayout.height },
+          draggable: true,
           selectable: true,
           connectable: false,
           selected,
@@ -255,7 +321,7 @@ function CanvasInner({
           ariaLabel: `${node.kind === 'merge' ? '合并节点' : '对话节点'}：${node.title}，${node.status}`
         };
       }),
-    [highlighted, layout.positions, nodes, selectedIds, selectedSet]
+    [effectiveLayouts, highlighted, nodes, selectedIds, selectedSet]
   );
 
   const flowEdges = useMemo<Edge[]>(
@@ -312,25 +378,67 @@ function CanvasInner({
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [nodeMap, onContinueSelected, selectedIds, shortcutsEnabled]);
 
-  function handleNodesChange(changes: NodeChangeset<BranchFlowNode>) {
-    let next = [...selectedIds];
-    let changed = false;
-    for (const change of changes) {
-      if (change.type !== 'select') {
-        continue;
-      }
-      if (change.selected && !next.includes(change.id)) {
-        next.push(change.id);
-        changed = true;
-      } else if (!change.selected && next.includes(change.id)) {
-        next = next.filter((id) => id !== change.id);
-        changed = true;
+  function commitLayouts() {
+    const fullLayouts: CanvasLayoutMap = {};
+    for (const node of nodes) {
+      const current = effectiveLayoutsRef.current.get(node.id);
+      if (current) {
+        fullLayouts[node.id] = { ...current };
       }
     }
-    if (changed && !sameIds(next, selectedIds)) {
+    const nextMap = new Map(Object.entries(fullLayouts));
+    effectiveLayoutsRef.current = nextMap;
+    previousPositionsRef.current = toPositionMap(nextMap.entries());
+    setLayoutOverrides(fullLayouts);
+    writeCanvasLayout(threadId, fullLayouts);
+  }
+
+  function handleNodesChange(changes: NodeChangeset<BranchFlowNode>) {
+    let next = [...selectedIds];
+    let selectionChanged = false;
+
+    for (const change of changes) {
+      if (change.type === 'select') {
+        if (change.selected && !next.includes(change.id)) {
+          next.push(change.id);
+          selectionChanged = true;
+        } else if (!change.selected && next.includes(change.id)) {
+          next = next.filter((id) => id !== change.id);
+          selectionChanged = true;
+        }
+      }
+    }
+
+    const layoutChanges = applyCanvasLayoutChanges(effectiveLayoutsRef.current, changes);
+    if (layoutChanges.changed) {
+      effectiveLayoutsRef.current = layoutChanges.layouts;
+      previousPositionsRef.current = toPositionMap(layoutChanges.layouts.entries());
+      setLayoutOverrides(Object.fromEntries(layoutChanges.layouts));
+    }
+    if (layoutChanges.shouldCommit) {
+      commitLayouts();
+    }
+    if (selectionChanged && !sameIds(next, selectedIds)) {
       onSelectionChange(next);
     }
   }
+
+  const handleNodeDragStop: OnNodeDrag<BranchFlowNode> = (_event, _node, draggedNodes) => {
+    const nextLayouts = new Map(effectiveLayoutsRef.current);
+    for (const draggedNode of draggedNodes) {
+      const current = nextLayouts.get(draggedNode.id);
+      if (current) {
+        nextLayouts.set(draggedNode.id, {
+          ...current,
+          x: draggedNode.position.x,
+          y: draggedNode.position.y
+        });
+      }
+    }
+    effectiveLayoutsRef.current = nextLayouts;
+    previousPositionsRef.current = toPositionMap(nextLayouts.entries());
+    commitLayouts();
+  };
 
   return (
     <div className="canvas-workspace" aria-label="对话画布">
@@ -344,8 +452,9 @@ function CanvasInner({
             onOpenInspector(node.id);
           }}
           onNodesChange={handleNodesChange}
+          onNodeDragStop={handleNodeDragStop}
           onPaneClick={() => onSelectionChange([])}
-          nodesDraggable={false}
+          nodesDraggable
           nodesConnectable={false}
           edgesReconnectable={false}
           edgesFocusable={false}
