@@ -85,7 +85,7 @@ Conversations naturally form a graph instead of always being a single line movin
 4. **Inspectable before sending, trustworthy after sending**: Before a costly or complex call, users can see the context composition, order, and budget.
 5. **Cloud sync and portability matter equally**: Accounts let users continue exploring across devices, while import and export remain first-class capabilities so data is not locked into one deployment.
 6. **Free model choice with clear credential boundaries**: Users can choose system models, admin-granted models, or their own models; credentials are isolated by source, and admins cannot read user-owned model keys through the admin console.
-7. **The graph must be readable while allowing view adjustments**: P0 uses automatic layout to keep relationships clear, while allowing users to drag nodes, resize nodes, and show summaries at different densities based on size; adding new nodes does not overwrite existing manual layout.
+7. **The graph must be readable while allowing view adjustments**: P0 uses automatic layout to keep relationships clear, while allowing users to drag nodes, resize nodes, and show summaries based on actual available space; adding new nodes does not overwrite existing manual layout.
 
 ---
 
@@ -118,7 +118,7 @@ Because P0 does not collect remote behavioral data by default, task completion a
 - Account A cannot read or modify any data belonging to Account B through pages, APIs, or export features.
 - An exported account backup can be restored completely after clearing account data without losing nodes, relationships, titles, statuses, or usage information.
 - At a scale of 1,000 nodes in a single thread, canvas browsing, selection, and outline navigation remain usable.
-- Users can drag nodes to change relative positions, resize nodes to see more question and answer summary content, restore the layout in the current browser after refresh, and add new nodes without resetting existing manual layout.
+- Users can drag nodes to change relative positions, resize nodes to see more question and answer summary content according to available space, open a node context menu to add a child or view details, restore the layout in the current browser after refresh, and add new nodes without resetting existing manual layout.
 
 ### 3.3 Non-Goals
 
@@ -319,7 +319,7 @@ Product requirements:
 | Canvas | Node and edge rendering, zoom, pan, fit view | Yes |  |
 | Canvas | Automatic layout, ancestor-chain highlight, multi-select, box selection | Yes |  |
 | Canvas | Outline view and node navigation | Yes |  |
-| Canvas | Free node dragging, drag resizing, size-adaptive content | Yes |  |
+| Canvas | Free node dragging, drag resizing, space-adaptive content, and node context menu | Yes |  |
 | Conversation | First question creates root, continue from any completed node | Yes |  |
 | Conversation | Streaming answers, stop, partial retention on failure, in-place retry | Yes |  |
 | Conversation | Read-only Markdown rendering and raw-text copy | Yes |  |
@@ -384,7 +384,7 @@ P0 is a cloud-deployable desktop single-page application. Unauthenticated users 
 
 - Defaults to left-to-right progression; child branches from the same parent expand vertically.
 - Nodes are connected by directed edges; merge nodes show multiple incoming edges.
-- Supports zoom, pan, fit view, single selection, multi-select, and box selection; nodes can be dragged freely, and selected nodes can be resized by dragging edges or corners, with summary content adapting to size.
+- Supports zoom, pan, fit view, single selection, multi-select, and box selection; nodes can be dragged freely, and selected nodes can be resized by dragging edges or corners, with summary content adapting to available space; right-clicking a node opens the node action menu.
 
 **Node inspector**
 
@@ -536,7 +536,8 @@ P0 is a cloud-deployable desktop single-page application. Unauthenticated users 
 - FR-3.5 Double-clicking a node opens the inspector; pressing Enter with a completed node selected opens the continue-question input. When focus is in an input field, Enter must not trigger canvas shortcuts.
 - FR-3.6 Support switching between canvas and outline views. The outline is always accessible from the top; after a thread reaches 50 nodes, recommend the outline with a non-blocking prompt.
 - FR-3.7 The outline displays node titles, statuses, and merge indicators in parent-child hierarchy; clicking a node centers the canvas on it and selects it.
-- FR-3.8 Nodes can be freely dragged; after selection, drag edges or corners to resize width and height within 180x108 to 560x480. Cards switch among four content densities based on actual size: compact, standard, expanded, and detailed; larger nodes show more title, question, answer summary, and token information. Manual positions and sizes are stored per thread in the current browser and restored after refresh or reopening; they are not written to server thread data, exports, or account backups, and do not sync across devices.
+- FR-3.8 Nodes can be freely dragged; after selection, drag edges or corners to resize width and height within 180x108 to 560x480. Cards must allocate content space based on actual available width and height, keeping the title and question first; whenever space remains, show the answer summary and token information, and truncate only when content actually exceeds the boundary instead of hiding content solely because it falls into a lower density tier. Manual positions and sizes are stored per thread in the current browser and restored after refresh or reopening; they are not written to server thread data, exports, or account backups, and do not sync across devices.
+- FR-3.9 Support right-clicking a node to open a context menu with "Add child node" and "View details" actions. Only completed nodes can add child nodes; disable the corresponding item for unfinished nodes and explain why. The menu must select the right-clicked node and close when the user clicks outside, clicks an empty canvas area, or presses Escape.
 
 ### FR-4 Multi-Select and Merge
 
@@ -645,12 +646,12 @@ Normal nodes and merge nodes share a stable card structure:
 | Area | Content |
 |---|---|
 | Top | Node type and status; merge nodes show a merge indicator |
-| Body | Title and question summary; larger sizes show more title lines, question lines, and answer summary |
-| Bottom | Short model name; token count in expanded or detailed density; source order during multi-select |
+| Body | Show title, question summary, and answer summary based on actual available space; truncate only when space is insufficient |
+| Bottom | Short model name; token count when the node records token usage and width remains; source order during multi-select |
 | Selected state | Clear outline and resize handles; ancestor-chain edges bold and highlighted; unrelated nodes lower opacity but remain visible |
 | Merge state | Uses a distinct icon, source-count label, and border or side marker different from normal nodes; must not rely on color alone |
 
-The default node size is 238x118, and after selection it can be resized by dragging within 180x108 to 560x480. Content density switches among four levels based on actual width and height: compact, standard, expanded, and detailed; content outside the card is truncated, and full content is viewed in the inspector.
+The default node size is 238x118, and after selection it can be resized by dragging within 180x108 to 560x480. Content is allocated based on actual available width and height; compact, standard, expanded, and detailed densities only guide styling and must not hide content that still has space. Truncate only when content actually exceeds the card, and view full content in the inspector.
 
 ### 10.2 Selection and Canvas Gestures
 
@@ -660,6 +661,8 @@ The default node size is 238x118, and after selection it can be resized by dragg
 | `Cmd/Ctrl + click` | Add to or remove from multi-select |
 | Drag node | Freely move the node; edges update with position, and the current browser layout is saved when dragging ends |
 | Drag edge or corner of selected node | Resize node width and height; content adapts to size; does not trigger node dragging or canvas panning |
+| Right-click node | Select the node and open the node menu for "Add child node" or "View details"; disable "Add child node" for unfinished nodes |
+| Press Escape or click outside the menu | Close the node context menu without running a menu action |
 | Drag empty area | Pan the canvas |
 | `Shift + drag empty area` | Box-select nodes |
 | Two-finger scroll / trackpad drag | Pan the canvas |
@@ -887,8 +890,9 @@ All shortcuts must yield to text-editing behavior when an input has focus.
 | AC-38 | User has no available models | Open a thread and attempt to submit | The user can browse, organize, import, and export data, while generation actions are disabled; generation resumes after adding a user-owned model or receiving a grant |
 | AC-39 | Admin signs in to the admin console | Attempt to view user conversation content or user-owned model keys | The console provides no entry, the API denies access, and no content is leaked |
 | AC-40 | Two completed branches exist | Change the model in the merge panel to one different from the source nodes and submit | The merge node records the selected model; source node model records remain unchanged; budget is calculated for the merge node's selected model |
-| AC-41 | A thread has multiple nodes and the user selects one | Drag the node to change position, drag handles to resize, refresh the page, and add a new node | The node keeps its new position and size and edges update with position; size changes display the corresponding density of question, answer summary, and token information; layout is restored from the current browser after refresh; adding a new node does not reset existing layout |
+| AC-41 | A thread has multiple nodes and the user selects one | Drag the node to change position, drag handles to resize, refresh the page, and add a new node | The node keeps its new position and size and edges update with position; size changes show or truncate title, question, answer summary, and token information according to actual available space without hiding content that still has room; layout is restored from the current browser after refresh; adding a new node does not reset existing layout |
 | AC-42 | A signed-in user | Click "Log out" in the account menu or on the unverified-account page | The current session is invalidated immediately, and the page settles on the login screen without returning to the workspace, repeating protected API requests, or flickering repeatedly |
+| AC-43 | The canvas contains both completed and unfinished nodes | Right-click a completed node and choose "Add child node", then right-click an unfinished node to inspect its menu; also choose "View details", click outside, and press Escape | The completed node opens the continue-question input; "Add child node" is disabled for the unfinished node with a reason; the menu can open the node inspector and close on outside click or Escape |
 
 ---
 
@@ -901,7 +905,7 @@ The following slices are divided by user-verifiable capabilities and do not cons
 | S1 Accounts, models, and single chain | Registration and login, personal workspace, system/granted/user-owned models, admin grant console, first question, continue question, branching from any node | AC-01 to AC-06, AC-25 to AC-26, and AC-33 to AC-39 pass |
 | S2 Explicit merges | Multi-select, source ordering, common-context preview, independent merge model selection, merge question, nested merges | AC-07 to AC-12 and AC-40 pass |
 | S3 Context and retention | Context preview, budget warnings, Markdown, subtrees, summaries, account backup and restore | AC-13 to AC-21 pass |
-| S4 Cloud reliability and integrity | Outline, cross-device sync, concurrent conflicts, server-side generation, account security, privacy notices, and boundary handling | AC-22 to AC-24, AC-27 to AC-32, and AC-41 pass |
+| S4 Cloud reliability and integrity | Outline, cross-device sync, concurrent conflicts, server-side generation, account security, privacy notices, and boundary handling | AC-22 to AC-24, AC-27 to AC-32, AC-41, and AC-43 pass |
 
 ---
 
