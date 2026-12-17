@@ -1,5 +1,8 @@
-import { useEffect, useRef, useState, type MouseEvent as ReactMouseEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type MouseEvent as ReactMouseEvent } from 'react';
 import { Handle, NodeResizer, Position, type Node, type NodeProps } from '@xyflow/react';
+import ReactMarkdown from 'react-markdown';
+import rehypeSanitize from 'rehype-sanitize';
+import remarkGfm from 'remark-gfm';
 import {
   CheckCircle2,
   CircleAlert,
@@ -27,6 +30,20 @@ import {
 } from './graph-model';
 
 export type CanvasVisualState = 'selected' | 'ancestor' | 'normal' | 'dimmed';
+
+const CANVAS_ANSWER_PREVIEW_LENGTH = 2000;
+
+function markdownPreview(text: string, maxLength: number): string {
+  const trimmed = text.trim();
+  const characters = Array.from(trimmed);
+  if (characters.length <= maxLength) {
+    return trimmed;
+  }
+  const slice = characters.slice(0, maxLength).join('');
+  const lastBreak = slice.lastIndexOf('\n');
+  const cutoff = lastBreak > maxLength / 2 ? lastBreak : slice.length;
+  return `${slice.slice(0, cutoff).trimEnd()}…`;
+}
 
 const CONNECTION_HANDLE_POSITIONS: Record<CanvasConnectionSide, Position> = {
   top: Position.Top,
@@ -85,7 +102,7 @@ export function BranchNode({ data, width, height }: NodeProps<BranchFlowNode>) {
     height ?? CANVAS_NODE_HEIGHT
   );
   const questionPreview = truncateText(node.question, 600);
-  const answerPreview = node.answer ? truncateText(node.answer, 900) : '';
+  const answerPreview = node.answer ? markdownPreview(node.answer, CANVAS_ANSWER_PREVIEW_LENGTH) : '';
   const contentPlan = planCanvasNodeContent(
     width ?? CANVAS_NODE_WIDTH,
     height ?? CANVAS_NODE_HEIGHT,
@@ -97,6 +114,16 @@ export function BranchNode({ data, width, height }: NodeProps<BranchFlowNode>) {
   );
   const showQuestion = questionPreview.length > 0 && contentPlan.questionLines > 0;
   const showAnswer = answerPreview.length > 0 && contentPlan.answerLines > 0;
+  const answerMarkdown = useMemo(() => {
+    if (!answerPreview) {
+      return null;
+    }
+    return (
+      <ReactMarkdown remarkPlugins={[remarkGfm]} rehypePlugins={[rehypeSanitize]} skipHtml>
+        {answerPreview}
+      </ReactMarkdown>
+    );
+  }, [answerPreview]);
   const tokenTotal = (node.promptTokens ?? 0) + (node.completionTokens ?? 0);
   const showTokens = node.promptTokens !== null || node.completionTokens !== null;
 
@@ -244,13 +271,9 @@ export function BranchNode({ data, width, height }: NodeProps<BranchFlowNode>) {
             </p>
           ) : null}
           {showAnswer ? (
-            <p
-              className="canvas-node-answer"
-              title={node.answer}
-              style={{ WebkitLineClamp: contentPlan.answerLines }}
-            >
-              {answerPreview}
-            </p>
+            <div className="canvas-node-answer">
+              <div className="canvas-node-markdown">{answerMarkdown}</div>
+            </div>
           ) : null}
         </div>
         <div className="canvas-node-foot">

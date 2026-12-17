@@ -171,6 +171,7 @@
 
 .canvas-node-title {
   display: -webkit-box;
+  flex-shrink: 0;
   overflow: hidden;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 1;
@@ -184,6 +185,7 @@
 
 .canvas-node-question {
   margin: 0;
+  flex-shrink: 0;
   overflow: hidden;
   display: -webkit-box;
   -webkit-box-orient: vertical;
@@ -197,15 +199,96 @@
 
 .canvas-node-answer {
   margin: 0;
+  flex: 1 1 0;
+  min-height: 0;
   overflow: hidden;
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 1;
   color: #4d6267;
   font-size: 11px;
-  line-height: 1.4;
+  line-height: 16px;
   overflow-wrap: anywhere;
   white-space: normal;
+}
+
+.canvas-node-markdown > :first-child {
+  margin-top: 0;
+}
+
+.canvas-node-markdown > :last-child {
+  margin-bottom: 0;
+}
+
+.canvas-node-markdown p,
+.canvas-node-markdown ul,
+.canvas-node-markdown ol,
+.canvas-node-markdown pre,
+.canvas-node-markdown blockquote,
+.canvas-node-markdown table {
+  margin: 0 0 3px;
+}
+
+.canvas-node-markdown h1,
+.canvas-node-markdown h2,
+.canvas-node-markdown h3,
+.canvas-node-markdown h4,
+.canvas-node-markdown h5,
+.canvas-node-markdown h6 {
+  margin: 0 0 2px;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 16px;
+}
+
+.canvas-node-markdown ul,
+.canvas-node-markdown ol {
+  padding-left: 15px;
+}
+
+.canvas-node-markdown li {
+  line-height: 16px;
+}
+
+.canvas-node-markdown code {
+  border-radius: 3px;
+  background: #eef3f4;
+  padding: 0 3px;
+  font-size: 10px;
+}
+
+.canvas-node-markdown pre {
+  overflow: hidden;
+  border: 1px solid #dbe4e6;
+  border-radius: 4px;
+  background: #f6f9f9;
+  padding: 4px 6px;
+  white-space: pre-wrap;
+}
+
+.canvas-node-markdown pre code {
+  background: transparent;
+  padding: 0;
+}
+
+.canvas-node-markdown blockquote {
+  border-left: 2px solid #b9d4cf;
+  padding-left: 6px;
+  color: #52656a;
+}
+
+.canvas-node-markdown table {
+  border-collapse: collapse;
+  font-size: 10px;
+}
+
+.canvas-node-markdown th,
+.canvas-node-markdown td {
+  border: 1px solid #dbe4e6;
+  padding: 2px 4px;
+  text-align: left;
+}
+
+.canvas-node-markdown img {
+  max-width: 100%;
+  height: auto;
 }
 
 .canvas-node-foot {

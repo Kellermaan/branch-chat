@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { NodeView } from '@branch-chat/shared';
@@ -163,6 +163,55 @@ describe('CanvasWorkspace', () => {
     const node = document.querySelector('[data-node-id="branch-a"]');
     expect(node).toHaveAttribute('data-content-density', 'standard');
     expect(screen.getByText('Answer branch-a')).toBeInTheDocument();
+  });
+
+  it('renders sanitized markdown answers inside resized node cards', async () => {
+    const threadId = '00000000-0000-4000-8000-000000000101';
+    window.localStorage.setItem(
+      canvasLayoutStorageKey(threadId),
+      JSON.stringify({
+        'branch-a': { x: 420, y: 240, width: 380, height: 250 }
+      })
+    );
+    const markdownNode = node('branch-a', {
+      parentId: 'root',
+      answer: [
+        '## Result',
+        '',
+        '**Bold** text with [safe](https://example.com) and [blocked](javascript:alert(1)).',
+        '',
+        '- First item',
+        '- Second item',
+        '',
+        '```ts',
+        'const value = 1;',
+        '```',
+        '',
+        '<script>window.__canvasXss = true</script>',
+        '<img src="x" onerror="window.__canvasXss = true" />'
+      ].join('\n')
+    });
+
+    renderCanvas({ nodes: [node('root'), markdownNode], selectedIds: ['branch-a'] });
+
+    const heading = await screen.findByRole('heading', { name: 'Result' });
+    const card = heading.closest('.canvas-node') as HTMLElement;
+    expect(card).toHaveAttribute('data-content-density', 'detailed');
+    expect(within(card).getByText('Bold').tagName).toBe('STRONG');
+    expect(within(card).getByText('First item').tagName).toBe('LI');
+    expect(card.querySelector('pre code')).toHaveTextContent('const value = 1;');
+    expect(card.textContent).not.toContain('## Result');
+    expect(card.textContent).not.toContain('**Bold**');
+    expect(within(card).getByText('safe').closest('a')).toHaveAttribute(
+      'href',
+      'https://example.com'
+    );
+    expect(within(card).getByText('blocked').closest('a')?.getAttribute('href') ?? '').not.toMatch(
+      /^javascript:/i
+    );
+    expect(card.querySelector('script')).toBeNull();
+    expect(card.querySelector('[onerror]')).toBeNull();
+    expect((window as unknown as { __canvasXss?: boolean }).__canvasXss).toBeUndefined();
   });
 
   it('renders an independent source and target connection handle for each edge', async () => {
