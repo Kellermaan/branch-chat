@@ -4,7 +4,9 @@ import {
   buildGraphEdges,
   buildOutlineRows,
   CANVAS_COLUMN_GAP,
+  CANVAS_NODE_HEIGHT,
   CANVAS_NODE_WIDTH,
+  canvasNodeContentDensity,
   computeGraphDepths,
   getAncestorIds,
   highlightedNodeIds,
@@ -145,6 +147,44 @@ describe('canvas graph model', () => {
       x: columnWidth * 2,
       y: initial.positions.get('branch-a')?.y
     });
+  });
+
+  it('preserves manually moved positions when a merge node is added', () => {
+    const { root, branchA, branchB, merge } = branchFixture();
+    const initial = layoutGraph([root, branchA, branchB]);
+    const manualPositions = new Map(initial.positions);
+    manualPositions.set('branch-a', { x: 520, y: 680 });
+
+    const next = layoutGraph([root, branchA, branchB, merge], manualPositions);
+
+    expect(next.positions.get('branch-a')).toEqual({ x: 520, y: 680 });
+    expect(next.positions.get('root')).toEqual(manualPositions.get('root'));
+    expect(next.positions.get('merge')).toBeDefined();
+  });
+
+  it('uses resized node dimensions when placing newly added nodes', () => {
+    const { root, branchA, branchB } = branchFixture();
+    const initial = layoutGraph([root, branchA]);
+    const sizes = new Map([
+      ['root', { width: 420, height: CANVAS_NODE_HEIGHT }],
+      ['branch-a', { width: CANVAS_NODE_WIDTH, height: 260 }]
+    ]);
+
+    const next = layoutGraph([root, branchA, branchB], initial.positions, sizes);
+
+    expect(next.positions.get('branch-b')?.x).toBe(420 + CANVAS_COLUMN_GAP);
+    expect(next.positions.get('branch-b')?.y).toBe(
+      (initial.positions.get('branch-a')?.y ?? 0) + 260 + 30
+    );
+  });
+
+  it('selects content density from the rendered node dimensions', () => {
+    expect(canvasNodeContentDensity(238, 118)).toBe('standard');
+    expect(canvasNodeContentDensity(180, 108)).toBe('compact');
+    expect(canvasNodeContentDensity(320, 180)).toBe('expanded');
+    expect(canvasNodeContentDensity(380, 250)).toBe('detailed');
+    expect(canvasNodeContentDensity(180, 480)).toBe('detailed');
+    expect(canvasNodeContentDensity(560, 150)).toBe('expanded');
   });
 
   it('detects a newly added merge so the canvas can run a full relayout', () => {

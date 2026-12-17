@@ -2,6 +2,10 @@ import type { NodeView } from '@branch-chat/shared';
 
 export const CANVAS_NODE_WIDTH = 238;
 export const CANVAS_NODE_HEIGHT = 118;
+export const CANVAS_NODE_MIN_WIDTH = 180;
+export const CANVAS_NODE_MIN_HEIGHT = 108;
+export const CANVAS_NODE_MAX_WIDTH = 560;
+export const CANVAS_NODE_MAX_HEIGHT = 480;
 export const CANVAS_COLUMN_GAP = 92;
 export const CANVAS_ROW_GAP = 30;
 
@@ -9,6 +13,15 @@ export interface GraphPosition {
   x: number;
   y: number;
 }
+
+export interface GraphNodeSize {
+  width: number;
+  height: number;
+}
+
+export interface CanvasNodeLayout extends GraphPosition, GraphNodeSize {}
+
+export type CanvasNodeContentDensity = 'compact' | 'standard' | 'expanded' | 'detailed';
 
 export interface GraphLayout {
   positions: Map<string, GraphPosition>;
@@ -27,6 +40,27 @@ export interface OutlineRow {
   depth: number;
   childCount: number;
   sourceTitles: string[];
+}
+
+export function clampCanvasNodeWidth(width: number): number {
+  return Math.min(CANVAS_NODE_MAX_WIDTH, Math.max(CANVAS_NODE_MIN_WIDTH, Math.round(width)));
+}
+
+export function clampCanvasNodeHeight(height: number): number {
+  return Math.min(CANVAS_NODE_MAX_HEIGHT, Math.max(CANVAS_NODE_MIN_HEIGHT, Math.round(height)));
+}
+
+export function canvasNodeContentDensity(width: number, height: number): CanvasNodeContentDensity {
+  if (height < 112) {
+    return 'compact';
+  }
+  if (height >= 236 || (width >= 420 && height >= 200)) {
+    return 'detailed';
+  }
+  if (height >= 168 || (width >= 360 && height >= 140)) {
+    return 'expanded';
+  }
+  return 'standard';
 }
 
 function dependencyIds(node: NodeView, nodeMap: Map<string, NodeView>): string[] {
@@ -128,11 +162,37 @@ function sortForLayout(left: NodeView, right: NodeView): number {
   return created !== 0 ? created : left.id.localeCompare(right.id);
 }
 
-function columnX(depth: number): number {
-  return depth * (CANVAS_NODE_WIDTH + CANVAS_COLUMN_GAP);
+function nodeSize(nodeId: string, sizes?: ReadonlyMap<string, GraphNodeSize>): GraphNodeSize {
+  return sizes?.get(nodeId) ?? { width: CANVAS_NODE_WIDTH, height: CANVAS_NODE_HEIGHT };
 }
 
-function layoutFull(nodes: NodeView[], depths: Map<string, number>): Map<string, GraphPosition> {
+function columnPositionsByDepth(
+  nodes: NodeView[],
+  depths: Map<string, number>,
+  sizes?: ReadonlyMap<string, GraphNodeSize>
+): Map<number, number> {
+  const columnWidths = new Map<number, number>();
+  for (const node of nodes) {
+    const depth = depths.get(node.id) ?? 0;
+    const width = nodeSize(node.id, sizes).width;
+    columnWidths.set(depth, Math.max(columnWidths.get(depth) ?? 0, width));
+  }
+
+  const xByDepth = new Map<number, number>();
+  const maxDepth = Math.max(0, ...depths.values());
+  let x = 0;
+  for (let depth = 0; depth <= maxDepth; depth += 1) {
+    xByDepth.set(depth, x);
+    x += (columnWidths.get(depth) ?? CANVAS_NODE_WIDTH) + CANVAS_COLUMN_GAP;
+  }
+  return xByDepth;
+}
+
+function layoutFull(
+  nodes: NodeView[],
+  depths: Map<string, number>,
+  sizes?: ReadonlyMap<string, GraphNodeSize>
+): Map<string, GraphPosition> {
   const columns = new Map<number, NodeView[]>();
   for (const node of nodes) {
     const depth = depths.get(node.id) ?? 0;
@@ -144,17 +204,26 @@ function layoutFull(nodes: NodeView[], depths: Map<string, number>): Map<string,
     column.sort(sortForLayout);
   }
 
-  const maxRows = Math.max(0, ...[...columns.values()].map((column) => column.length));
-  const rowStep = CANVAS_NODE_HEIGHT + CANVAS_ROW_GAP;
+  const xByDepth = columnPositionsByDepth(nodes, depths, sizes);
+  const columnHeights = new Map<number, number>();
+  for (const [depth, column] of columns) {
+    const height = column.reduce(
+      (total, node, index) => total + nodeSize(node.id, sizes).height + (index > 0 ? CANVAS_ROW_GAP : 0),
+      0
+    );
+    columnHeights.set(depth, height);
+  }
+  const maxColumnHeight = Math.max(0, ...columnHeights.values());
   const positions = new Map<string, GraphPosition>();
   for (const [depth, column] of columns) {
-    const startY = ((maxRows - column.length) * rowStep) / 2;
-    column.forEach((node, index) => {
+    let y = (maxColumnHeight - (columnHeights.get(depth) ?? 0)) / 2;
+    for (const node of column) {
       positions.set(node.id, {
-        x: columnX(depth),
-        y: startY + index * rowStep
+        x: xByDepth.get(depth) ?? 0,
+        y
       });
-    });
+      y += nodeSize(node.id, sizes).height + CANVAS_ROW_GAP;
+    }
   }
   return positions;
 }
@@ -162,7 +231,8 @@ function layoutFull(nodes: NodeView[], depths: Map<string, number>): Map<string,
 function layoutIncremental(
   nodes: NodeView[],
   depths: Map<string, number>,
-  previousPositions: ReadonlyMap<string, GraphPosition>
+  previousPositions: ReadonlyMap<string, GraphPosition>,
+  sizes?: ReadonlyMap<string, GraphNodeSize>
 ): Map<string, GraphPosition> {
   const positions = new Map<string, GraphPosition>();
   for (const node of nodes) {
@@ -179,14 +249,18 @@ function layoutIncremental(
       return depthDifference !== 0 ? depthDifference : sortForLayout(left, right);
     });
 
+  const xByDepth = columnPositionsByDepth(nodes, depths, sizes);
   for (const node of missing) {
     const depth = depths.get(node.id) ?? 0;
     let y = 0;
     const columnPositions = [...positions.entries()]
       .filter(([nodeId]) => (depths.get(nodeId) ?? 0) === depth)
-      .map(([, position]) => position);
+      .map(([nodeId, position]) => ({
+        position,
+        height: nodeSize(nodeId, sizes).height
+      }));
     if (columnPositions.length > 0) {
-      y = Math.max(...columnPositions.map((position) => position.y + CANVAS_NODE_HEIGHT + CANVAS_ROW_GAP));
+      y = Math.max(...columnPositions.map(({ position, height }) => position.y + height + CANVAS_ROW_GAP));
     } else if (node.parentId) {
       y = positions.get(node.parentId)?.y ?? 0;
     } else if (node.sources.length > 0) {
@@ -197,22 +271,23 @@ function layoutIncremental(
         y = sourceYs.reduce((total, value) => total + value, 0) / sourceYs.length;
       }
     }
-    positions.set(node.id, { x: columnX(depth), y });
+    positions.set(node.id, { x: xByDepth.get(depth) ?? 0, y });
   }
   return positions;
 }
 
 export function layoutGraph(
   nodes: NodeView[],
-  previousPositions?: ReadonlyMap<string, GraphPosition>
+  previousPositions?: ReadonlyMap<string, GraphPosition>,
+  sizes?: ReadonlyMap<string, GraphNodeSize>
 ): GraphLayout {
   const depths = computeGraphDepths(nodes);
   const hasReusablePositions = Boolean(
     previousPositions && nodes.some((node) => previousPositions.has(node.id))
   );
   const positions = hasReusablePositions
-    ? layoutIncremental(nodes, depths, previousPositions!)
-    : layoutFull(nodes, depths);
+    ? layoutIncremental(nodes, depths, previousPositions!, sizes)
+    : layoutFull(nodes, depths, sizes);
   return { positions, depths };
 }
 
