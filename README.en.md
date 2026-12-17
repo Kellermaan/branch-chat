@@ -143,7 +143,7 @@ The core model is a directed acyclic conversation graph rather than a linear cha
 |---|---|
 | Accounts and workspaces | Email registration, verification, login, logout, password recovery, account deletion, data export, account isolation, and cloud synchronization |
 | Nodes and generation | Create multiple root nodes, branching from completed nodes, server-side generation, stop, content retention on failure, and in-place retry |
-| Canvas and navigation | Automatic layout, placing new nodes near their parent or sources, node dragging and resizing, edge connection handle dragging across node sides, space-adaptive content with rendered Markdown answers, node context menu, ancestor-chain highlighting, multi-select, box selection, outline view, and node focusing |
+| Canvas and navigation | Automatic layout, placing new nodes near their parent or sources, node dragging and resizing, edge connection handle dragging across node sides, space-adaptive content with rendered Markdown answers, node context menu, ancestor-chain highlighting, multi-select, box selection, outline view, outline node expand/collapse, and node focusing |
 | Explicit merge | At least 2 sources, no upper limit on source count, source ordering, shared context preview, and nested merges |
 | Context and budget | Pre-send preview, sibling branch exclusion, token budget, 70% and 90% warnings, and over-budget blocking |
 | Model selection | System models, administrator-granted models, and user-owned models; independent model selection per node with the actual model recorded |
