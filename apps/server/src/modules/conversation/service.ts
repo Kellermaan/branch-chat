@@ -119,14 +119,6 @@ export class ConversationService {
     if (parent && parent.status !== 'completed') {
       throw new AppError(400, 'NODE_NOT_COMPLETED', '只有已完成节点可以作为继续提问的父节点。');
     }
-    if (!parent) {
-      const existingRoot = this.db
-        .prepare("SELECT id FROM nodes WHERE thread_id = ? AND parent_id IS NULL AND kind = 'message'")
-        .get(threadId);
-      if (existingRoot) {
-        throw new AppError(400, 'PARENT_REQUIRED', '会话已有根节点，请选择已完成节点继续提问。');
-      }
-    }
 
     const resolved = this.catalog.resolveModelForUser(userId, input.model);
     const preview = this.context.preview({

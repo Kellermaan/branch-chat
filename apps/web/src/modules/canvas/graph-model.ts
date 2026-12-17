@@ -22,6 +22,14 @@ export interface GraphNodeSize {
   height: number;
 }
 
+export interface GraphViewport {
+  x: number;
+  y: number;
+  zoom: number;
+  width: number;
+  height: number;
+}
+
 export interface CanvasNodeLayout extends GraphPosition, GraphNodeSize {}
 
 export type CanvasNodeContentDensity = 'compact' | 'standard' | 'expanded' | 'detailed';
@@ -528,7 +536,8 @@ function layoutIncremental(
   nodes: NodeView[],
   depths: Map<string, number>,
   previousPositions: ReadonlyMap<string, GraphPosition>,
-  sizes?: ReadonlyMap<string, GraphNodeSize>
+  sizes?: ReadonlyMap<string, GraphNodeSize>,
+  viewport?: GraphViewport
 ): Map<string, GraphPosition> {
   const positions = new Map<string, GraphPosition>();
   for (const node of nodes) {
@@ -549,6 +558,13 @@ function layoutIncremental(
   for (const node of missing) {
     const depth = depths.get(node.id) ?? 0;
     const size = nodeSize(node.id, sizes);
+    if (isRootNode(node) && viewport) {
+      const rootPosition = placeRootIncrementalPosition(size, positions, sizes, viewport);
+      if (rootPosition) {
+        positions.set(node.id, rootPosition);
+        continue;
+      }
+    }
     const preferred = preferredIncrementalPosition(node, depth, size, positions, xByDepth, sizes);
     positions.set(node.id, findIncrementalPosition(preferred, size, positions, sizes));
   }
@@ -572,6 +588,166 @@ function rectsOverlap(left: NodeRect, right: NodeRect): boolean {
     left.y < right.y + right.height + CANVAS_ROW_GAP &&
     left.y + left.height + CANVAS_ROW_GAP > right.y
   );
+}
+
+function rectsOverlapWithGap(left: NodeRect, right: NodeRect, gap: number): boolean {
+  return (
+    left.x < right.x + right.width + gap &&
+    left.x + left.width + gap > right.x &&
+    left.y < right.y + right.height + gap &&
+    left.y + left.height + gap > right.y
+  );
+}
+
+interface PositionBounds {
+  minX: number;
+  maxX: number;
+  minY: number;
+  maxY: number;
+}
+
+function isRootNode(node: NodeView): boolean {
+  return node.kind === 'message' && !node.parentId && node.sources.length === 0;
+}
+
+function visibleFlowBounds(viewport: GraphViewport): NodeRect | null {
+  if (
+    !Number.isFinite(viewport.x) ||
+    !Number.isFinite(viewport.y) ||
+    !Number.isFinite(viewport.zoom) ||
+    !Number.isFinite(viewport.width) ||
+    !Number.isFinite(viewport.height) ||
+    viewport.zoom <= 0 ||
+    viewport.width <= 0 ||
+    viewport.height <= 0
+  ) {
+    return null;
+  }
+  return {
+    x: -viewport.x / viewport.zoom,
+    y: -viewport.y / viewport.zoom,
+    width: viewport.width / viewport.zoom,
+    height: viewport.height / viewport.zoom
+  };
+}
+
+function rootPositionBounds(bounds: NodeRect, size: GraphNodeSize): PositionBounds | null {
+  if (size.width > bounds.width || size.height > bounds.height) {
+    return null;
+  }
+  const horizontalPadding = Math.min(CANVAS_ROW_GAP, (bounds.width - size.width) / 2);
+  const verticalPadding = Math.min(CANVAS_ROW_GAP, (bounds.height - size.height) / 2);
+  return {
+    minX: bounds.x + horizontalPadding,
+    maxX: bounds.x + bounds.width - size.width - horizontalPadding,
+    minY: bounds.y + verticalPadding,
+    maxY: bounds.y + bounds.height - size.height - verticalPadding
+  };
+}
+
+function findNearestFreePosition(
+  preferred: GraphPosition,
+  size: GraphNodeSize,
+  placed: ReadonlyMap<string, GraphPosition>,
+  sizes: ReadonlyMap<string, GraphNodeSize> | undefined,
+  bounds: PositionBounds | null
+): GraphPosition | null {
+  const allObstacles = [...placed.entries()].map(([nodeId, position]) =>
+    nodeRect(nodeId, position, sizes)
+  );
+  const obstacles = bounds
+    ? allObstacles.filter(
+        (rect) =>
+          rect.x < bounds.maxX + size.width + CANVAS_ROW_GAP &&
+          rect.x + rect.width + CANVAS_ROW_GAP > bounds.minX &&
+          rect.y < bounds.maxY + size.height + CANVAS_ROW_GAP &&
+          rect.y + rect.height + CANVAS_ROW_GAP > bounds.minY
+      )
+    : allObstacles;
+
+  const isFree = (candidate: GraphPosition): boolean => {
+    const candidateRect: NodeRect = { ...candidate, ...size };
+    return obstacles.every(
+      (rect) => !rectsOverlapWithGap(candidateRect, rect, CANVAS_ROW_GAP)
+    );
+  };
+
+  if (isFree(preferred)) {
+    return preferred;
+  }
+
+  const xValues = new Set<number>([preferred.x]);
+  const yValues = new Set<number>([preferred.y]);
+  if (bounds) {
+    xValues.add(bounds.minX);
+    xValues.add(bounds.maxX);
+    yValues.add(bounds.minY);
+    yValues.add(bounds.maxY);
+  }
+
+  const addIfAllowed = (values: Set<number>, value: number, min?: number, max?: number) => {
+    if (min === undefined || max === undefined || (value >= min && value <= max)) {
+      values.add(value);
+    }
+  };
+  for (const rect of obstacles) {
+    addIfAllowed(xValues, rect.x - size.width - CANVAS_ROW_GAP, bounds?.minX, bounds?.maxX);
+    addIfAllowed(xValues, rect.x + rect.width + CANVAS_ROW_GAP, bounds?.minX, bounds?.maxX);
+    addIfAllowed(yValues, rect.y - size.height - CANVAS_ROW_GAP, bounds?.minY, bounds?.maxY);
+    addIfAllowed(yValues, rect.y + rect.height + CANVAS_ROW_GAP, bounds?.minY, bounds?.maxY);
+  }
+
+  const sortCandidates = (values: Set<number>, target: number) =>
+    [...values].sort((left, right) => {
+      const distance = Math.abs(left - target) - Math.abs(right - target);
+      return distance !== 0 ? distance : left - right;
+    });
+  const xCandidates = sortCandidates(xValues, preferred.x);
+  const yCandidates = sortCandidates(yValues, preferred.y);
+  let best: GraphPosition | null = null;
+  let bestDistance = Number.POSITIVE_INFINITY;
+  for (const x of xCandidates) {
+    const dx = x - preferred.x;
+    if (dx * dx >= bestDistance) {
+      break;
+    }
+    for (const y of yCandidates) {
+      const dy = y - preferred.y;
+      const distance = dx * dx + dy * dy;
+      if (distance >= bestDistance) {
+        break;
+      }
+      const candidate = { x, y };
+      if (!isFree(candidate)) {
+        continue;
+      }
+      best = candidate;
+      bestDistance = distance;
+      break;
+    }
+  }
+  return best;
+}
+
+function placeRootIncrementalPosition(
+  size: GraphNodeSize,
+  positions: ReadonlyMap<string, GraphPosition>,
+  sizes: ReadonlyMap<string, GraphNodeSize> | undefined,
+  viewport: GraphViewport
+): GraphPosition | null {
+  const visibleBounds = visibleFlowBounds(viewport);
+  if (!visibleBounds) {
+    return null;
+  }
+  const preferred = {
+    x: visibleBounds.x + (visibleBounds.width - size.width) / 2,
+    y: visibleBounds.y + (visibleBounds.height - size.height) / 2
+  };
+  const positionBounds = rootPositionBounds(visibleBounds, size);
+  const bounded = positionBounds
+    ? findNearestFreePosition(preferred, size, positions, sizes, positionBounds)
+    : null;
+  return bounded ?? findNearestFreePosition(preferred, size, positions, sizes, null) ?? preferred;
 }
 
 function findIncrementalPosition(
@@ -662,14 +838,15 @@ function preferredIncrementalPosition(
 export function layoutGraph(
   nodes: NodeView[],
   previousPositions?: ReadonlyMap<string, GraphPosition>,
-  sizes?: ReadonlyMap<string, GraphNodeSize>
+  sizes?: ReadonlyMap<string, GraphNodeSize>,
+  viewport?: GraphViewport
 ): GraphLayout {
   const depths = computeGraphDepths(nodes);
   const hasReusablePositions = Boolean(
     previousPositions && nodes.some((node) => previousPositions.has(node.id))
   );
   const positions = hasReusablePositions
-    ? layoutIncremental(nodes, depths, previousPositions!, sizes)
+    ? layoutIncremental(nodes, depths, previousPositions!, sizes, viewport)
     : layoutFull(nodes, depths, sizes);
   return { positions, depths };
 }

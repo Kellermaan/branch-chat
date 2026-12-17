@@ -13,7 +13,8 @@ import {
   type NodeHandle,
   type NodeChangeset,
   type OnNodeDrag,
-  type NodeTypes
+  type NodeTypes,
+  type ReactFlowInstance
 } from '@xyflow/react';
 import {
   GitMerge,
@@ -50,7 +51,8 @@ import {
   type CanvasNodeLayout,
   type GraphEdgeConnectionLayout,
   type GraphNodeSize,
-  type GraphPosition
+  type GraphPosition,
+  type GraphViewport
 } from './graph-model';
 import {
   applyCanvasLayoutChanges,
@@ -136,6 +138,24 @@ function toPositionMap(layouts: Iterable<[string, CanvasNodeLayout]>): Map<strin
     positions.set(nodeId, { x: layout.x, y: layout.y });
   }
   return positions;
+}
+
+function currentCanvasViewport(
+  flow: ReactFlowInstance<BranchFlowNode>,
+  container: HTMLElement | null
+): GraphViewport | undefined {
+  const rect = container?.getBoundingClientRect();
+  if (!rect || rect.width <= 0 || rect.height <= 0) {
+    return undefined;
+  }
+  const viewport = flow.getViewport();
+  return {
+    x: viewport.x,
+    y: viewport.y,
+    zoom: viewport.zoom,
+    width: rect.width,
+    height: rect.height
+  };
 }
 
 function FlowViewportController({
@@ -284,6 +304,7 @@ function CanvasInner({
   shortcutsEnabled = true
 }: CanvasWorkspaceProps) {
   const threadId = nodes[0]?.threadId ?? '';
+  const flow = useReactFlow<BranchFlowNode>();
   const [layoutOverrides, setLayoutOverrides] = useState<CanvasLayoutMap>(() => readCanvasLayout(threadId));
   const [connectionLayouts, setConnectionLayouts] = useState<CanvasConnectionLayoutMap>(() =>
     readCanvasConnectionLayout(threadId)
@@ -319,8 +340,14 @@ function CanvasInner({
     return sizes;
   }, [layoutOverrides]);
   const layout = useMemo(
-    () => layoutGraph(nodes, previousPositionsRef.current, manualSizes),
-    [manualSizes, nodes]
+    () =>
+      layoutGraph(
+        nodes,
+        previousPositionsRef.current,
+        manualSizes,
+        currentCanvasViewport(flow, workspaceRef.current)
+      ),
+    [flow, manualSizes, nodes]
   );
   const effectiveLayouts = useMemo(() => {
     const layouts = new Map<string, CanvasNodeLayout>();

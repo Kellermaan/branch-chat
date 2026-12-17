@@ -256,6 +256,75 @@ describe('canvas graph model', () => {
     });
   });
 
+  it('places a new root inside the current viewport instead of the graph origin', () => {
+    const existingRoot = node('existing-root', { createdAt: '2026-12-16T00:00:01.000Z' });
+    const newRoot = node('new-root', { createdAt: '2026-12-16T00:00:02.000Z' });
+    const existingPosition = { x: 2400, y: 1800 };
+    const viewport = { x: -1000, y: -500, zoom: 2, width: 1200, height: 800 };
+
+    const next = layoutGraph(
+      [existingRoot, newRoot],
+      new Map([['existing-root', existingPosition]]),
+      undefined,
+      viewport
+    );
+
+    expect(next.positions.get('existing-root')).toEqual(existingPosition);
+    expect(next.positions.get('new-root')).toEqual({
+      x: 681,
+      y: 391
+    });
+  });
+
+  it('places a new root in the nearest free viewport position when the center is occupied', () => {
+    const existingRoot = node('existing-root', { createdAt: '2026-12-16T00:00:01.000Z' });
+    const newRoot = node('new-root', { createdAt: '2026-12-16T00:00:02.000Z' });
+    const viewport = { x: 0, y: 0, zoom: 1, width: 1000, height: 700 };
+    const preferred = {
+      x: (viewport.width - CANVAS_NODE_WIDTH) / 2,
+      y: (viewport.height - CANVAS_NODE_HEIGHT) / 2
+    };
+
+    const next = layoutGraph(
+      [existingRoot, newRoot],
+      new Map([['existing-root', preferred]]),
+      undefined,
+      viewport
+    );
+
+    const placed = next.positions.get('new-root')!;
+    expect(next.positions.get('existing-root')).toEqual(preferred);
+    expect(placed).toEqual({
+      x: preferred.x,
+      y: preferred.y - CANVAS_NODE_HEIGHT - CANVAS_ROW_GAP
+    });
+    expect(placed.x).toBeGreaterThanOrEqual(0);
+    expect(placed.y).toBeGreaterThanOrEqual(0);
+    expect(placed.x + CANVAS_NODE_WIDTH).toBeLessThanOrEqual(viewport.width);
+    expect(placed.y + CANVAS_NODE_HEIGHT).toBeLessThanOrEqual(viewport.height);
+  });
+
+  it('keeps child placement relative to the parent when a viewport is available', () => {
+    const { root, branchA } = branchFixture();
+    const parentPosition = { x: 640, y: 420 };
+    const positions = new Map([
+      ['root', parentPosition],
+      ['branch-a', { x: 40, y: 60 }]
+    ]);
+    const viewport = { x: 0, y: 0, zoom: 1, width: 1000, height: 700 };
+    const child = node('root-child', {
+      parentId: 'root',
+      createdAt: '2026-12-16T00:00:05.000Z'
+    });
+
+    const next = layoutGraph([root, branchA, child], positions, undefined, viewport);
+
+    expect(next.positions.get('root-child')).toEqual({
+      x: parentPosition.x + CANVAS_NODE_WIDTH + CANVAS_COLUMN_GAP,
+      y: parentPosition.y
+    });
+  });
+
   it('places a new child beside a manually moved and resized parent', () => {
     const { root, branchA } = branchFixture();
     const parentPosition = { x: 640, y: 420 };

@@ -168,13 +168,56 @@ describe('ConversationService', () => {
     expect(branchBPrompt).toContain('Root question');
     expect(branchBPrompt).toContain('Branch B question');
     expect(branchBPrompt).not.toContain('Branch A question');
-    expect(() =>
-      conversation.createMessageNode(userA.id, thread.id, {
-        parentId: null,
-        question: 'Second root',
-        model: ref1
-      })
-    ).toThrow('会话已有根节点');
+  });
+
+  it('creates multiple root nodes with independent contexts and deletion', async () => {
+    const { db, userA, thread, fakeClient, jobs, conversation, ref1, ref2 } = await createFixture();
+    const rootA = conversation.createMessageNode(userA.id, thread.id, {
+      parentId: null,
+      question: 'Root A',
+      model: ref1
+    });
+    await jobs.waitForJob(rootA.job.id);
+    const childA = conversation.createMessageNode(userA.id, thread.id, {
+      parentId: rootA.node.id,
+      question: 'Child A',
+      model: ref1
+    });
+    await jobs.waitForJob(childA.job.id);
+    const rootB = conversation.createMessageNode(userA.id, thread.id, {
+      parentId: null,
+      question: 'Root B',
+      model: ref2
+    });
+    await jobs.waitForJob(rootB.job.id);
+    const childB = conversation.createMessageNode(userA.id, thread.id, {
+      parentId: rootB.node.id,
+      question: 'Child B',
+      model: ref2
+    });
+    await jobs.waitForJob(childB.job.id);
+
+    expect(rootA.node.parentId).toBeNull();
+    expect(rootB.node.parentId).toBeNull();
+    expect(fakeClient.prompts[0][1].content).toContain('Root A');
+    expect(fakeClient.prompts[0][1].content).not.toContain('Root B');
+    expect(fakeClient.prompts[2][1].content).toContain('Root B');
+    expect(fakeClient.prompts[2][1].content).not.toContain('Root A');
+    expect(fakeClient.prompts[3][1].content).toContain('Root B');
+    expect(fakeClient.prompts[3][1].content).toContain('Child B');
+    expect(fakeClient.prompts[3][1].content).not.toContain('Root A');
+
+    const threadRow = db.prepare('SELECT title FROM threads WHERE id = ?').get(thread.id) as { title: string };
+    expect(threadRow.title).toBe('Root A');
+
+    const rootAView = conversation.getNodeView(userA.id, thread.id, rootA.node.id);
+    const deleted = conversation.deleteNode(userA.id, thread.id, rootA.node.id, {
+      version: rootAView.version,
+      confirmSubtree: true
+    });
+    expect(deleted.deletedNodeCount).toBe(2);
+    expect(conversation.getNodeView(userA.id, thread.id, rootB.node.id).parentId).toBeNull();
+    expect(conversation.getNodeView(userA.id, thread.id, childB.node.id).parentId).toBe(rootB.node.id);
   });
 
   it('blocks a second concurrent generation, stops partial output, and retries in the same node', async () => {
