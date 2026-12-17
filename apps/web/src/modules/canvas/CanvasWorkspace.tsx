@@ -1,14 +1,16 @@
-import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
 import {
   Background,
   BackgroundVariant,
   MarkerType,
+  Position,
   ReactFlow,
   ReactFlowProvider,
   SelectionMode,
   useNodesInitialized,
   useReactFlow,
   type Edge,
+  type NodeHandle,
   type NodeChangeset,
   type OnNodeDrag,
   type NodeTypes
@@ -25,21 +27,39 @@ import {
   ZoomOut
 } from 'lucide-react';
 import type { NodeView } from '@branch-chat/shared';
-import { BranchNode, type BranchFlowNode } from './BranchNode';
+import {
+  BranchNode,
+  type BranchFlowNode,
+  type CanvasNodeConnectionHandle
+} from './BranchNode';
 import {
   buildGraphEdges,
   CANVAS_NODE_HEIGHT,
   CANVAS_NODE_WIDTH,
+  canvasConnectionHandleBounds,
+  canvasConnectionHandleId,
+  clampCanvasConnectionRatio,
+  DEFAULT_SOURCE_CONNECTION_SIDE,
+  DEFAULT_TARGET_CONNECTION_SIDE,
+  defaultGraphEdgeConnections,
   highlightedNodeIds,
   layoutGraph,
+  normalizeCanvasConnectionSide,
+  type CanvasConnectionRole,
+  type CanvasConnectionSide,
   type CanvasNodeLayout,
+  type GraphEdgeConnectionLayout,
   type GraphNodeSize,
   type GraphPosition
 } from './graph-model';
 import {
   applyCanvasLayoutChanges,
+  readCanvasConnectionLayout,
   readCanvasLayout,
+  writeCanvasConnectionLayout,
   writeCanvasLayout,
+  type CanvasConnectionLayout,
+  type CanvasConnectionLayoutMap,
   type CanvasLayoutMap
 } from './canvas-layout';
 import '@xyflow/react/dist/style.css';
@@ -49,15 +69,34 @@ const nodeTypes: NodeTypes = {
   branchNode: BranchNode
 };
 
+const CONNECTION_HANDLE_POSITIONS: Record<CanvasConnectionSide, Position> = {
+  top: Position.Top,
+  right: Position.Right,
+  bottom: Position.Bottom,
+  left: Position.Left
+};
+
 const NODE_MENU_WIDTH = 208;
 const NODE_MENU_HEIGHT = 86;
 const NODE_MENU_DISABLED_HEIGHT = 112;
 const NODE_MENU_MARGIN = 8;
+const FALLBACK_CONNECTION_LAYOUT: GraphEdgeConnectionLayout = {
+  sourceSide: DEFAULT_SOURCE_CONNECTION_SIDE,
+  sourceRatio: 0.5,
+  targetSide: DEFAULT_TARGET_CONNECTION_SIDE,
+  targetRatio: 0.5
+};
 
 interface NodeContextMenuState {
   nodeId: string;
   x: number;
   y: number;
+}
+
+interface NodeConnectionHandles {
+  incoming: CanvasNodeConnectionHandle[];
+  outgoing: CanvasNodeConnectionHandle[];
+  handles: NodeHandle[];
 }
 
 export interface CanvasFocusRequest {
@@ -246,6 +285,9 @@ function CanvasInner({
 }: CanvasWorkspaceProps) {
   const threadId = nodes[0]?.threadId ?? '';
   const [layoutOverrides, setLayoutOverrides] = useState<CanvasLayoutMap>(() => readCanvasLayout(threadId));
+  const [connectionLayouts, setConnectionLayouts] = useState<CanvasConnectionLayoutMap>(() =>
+    readCanvasConnectionLayout(threadId)
+  );
   const [contextMenu, setContextMenu] = useState<NodeContextMenuState | null>(null);
   const loadedThreadIdRef = useRef(threadId);
   const workspaceRef = useRef<HTMLDivElement>(null);
@@ -254,6 +296,7 @@ function CanvasInner({
   const previousPositionsRef = useRef<Map<string, GraphPosition>>(
     toPositionMap(Object.entries(layoutOverrides))
   );
+  const connectionLayoutsRef = useRef(connectionLayouts);
 
   useEffect(() => {
     if (loadedThreadIdRef.current === threadId) {
@@ -261,8 +304,11 @@ function CanvasInner({
     }
     loadedThreadIdRef.current = threadId;
     const stored = readCanvasLayout(threadId);
+    const storedConnections = readCanvasConnectionLayout(threadId);
     previousPositionsRef.current = toPositionMap(Object.entries(stored));
+    connectionLayoutsRef.current = storedConnections;
     setLayoutOverrides(stored);
+    setConnectionLayouts(storedConnections);
   }, [threadId]);
 
   const manualSizes = useMemo<Map<string, GraphNodeSize>>(() => {
@@ -304,6 +350,142 @@ function CanvasInner({
   const highlighted = useMemo(() => highlightedNodeIds(nodes, selectedIds), [nodes, selectedIds]);
   const selectedSet = useMemo(() => new Set(selectedIds), [selectedIds]);
   const validSourceCount = selectedIds.filter((id) => nodeMap.get(id)?.status === 'completed').length;
+  const graphEdges = useMemo(() => buildGraphEdges(nodes), [nodes]);
+  const defaultConnections = useMemo(() => defaultGraphEdgeConnections(graphEdges), [graphEdges]);
+  const effectiveConnections = useMemo<Map<string, GraphEdgeConnectionLayout>>(() => {
+    const connections = new Map<string, GraphEdgeConnectionLayout>();
+    for (const edge of graphEdges) {
+      const stored = connectionLayouts[edge.id];
+      const defaults = defaultConnections.get(edge.id) ?? FALLBACK_CONNECTION_LAYOUT;
+      connections.set(
+        edge.id,
+        stored
+          ? {
+              sourceSide: normalizeCanvasConnectionSide(
+                stored.sourceSide,
+                DEFAULT_SOURCE_CONNECTION_SIDE
+              ),
+              sourceRatio: clampCanvasConnectionRatio(stored.sourceRatio),
+              targetSide: normalizeCanvasConnectionSide(
+                stored.targetSide,
+                DEFAULT_TARGET_CONNECTION_SIDE
+              ),
+              targetRatio: clampCanvasConnectionRatio(stored.targetRatio)
+            }
+          : defaults
+      );
+    }
+    return connections;
+  }, [connectionLayouts, defaultConnections, graphEdges]);
+  const graphEdgesRef = useRef(graphEdges);
+  const defaultConnectionsRef = useRef(defaultConnections);
+
+  useEffect(() => {
+    graphEdgesRef.current = graphEdges;
+    defaultConnectionsRef.current = defaultConnections;
+  }, [defaultConnections, graphEdges]);
+
+  const handleConnectionChange = useCallback(
+    (
+      edgeId: string,
+      role: CanvasConnectionRole,
+      side: CanvasConnectionSide,
+      ratio: number,
+      commit: boolean
+    ) => {
+      const normalizedSide = normalizeCanvasConnectionSide(
+        side,
+        role === 'source' ? DEFAULT_SOURCE_CONNECTION_SIDE : DEFAULT_TARGET_CONNECTION_SIDE
+      );
+      const normalizedRatio = clampCanvasConnectionRatio(ratio);
+      const defaults = defaultConnectionsRef.current.get(edgeId) ?? FALLBACK_CONNECTION_LAYOUT;
+      const current = connectionLayoutsRef.current[edgeId] ?? defaults;
+      const nextEdgeLayout: CanvasConnectionLayout = {
+        sourceSide: role === 'source' ? normalizedSide : current.sourceSide,
+        sourceRatio: role === 'source' ? normalizedRatio : current.sourceRatio,
+        targetSide: role === 'target' ? normalizedSide : current.targetSide,
+        targetRatio: role === 'target' ? normalizedRatio : current.targetRatio
+      };
+      const next = { ...connectionLayoutsRef.current, [edgeId]: nextEdgeLayout };
+      connectionLayoutsRef.current = next;
+      setConnectionLayouts(next);
+      if (!commit) {
+        return;
+      }
+
+      const persisted: CanvasConnectionLayoutMap = {};
+      for (const edge of graphEdgesRef.current) {
+        const override = next[edge.id];
+        if (override) {
+          persisted[edge.id] = override;
+          continue;
+        }
+        const edgeDefaults = defaultConnectionsRef.current.get(edge.id);
+        if (edgeDefaults) {
+          persisted[edge.id] = edgeDefaults;
+        }
+      }
+      writeCanvasConnectionLayout(threadId, persisted);
+    },
+    [threadId]
+  );
+
+  const nodeConnections = useMemo(() => {
+    const connections = new Map<string, NodeConnectionHandles>();
+    for (const node of nodes) {
+      connections.set(node.id, { incoming: [], outgoing: [], handles: [] });
+    }
+    for (const edge of graphEdges) {
+      const edgeLayout = effectiveConnections.get(edge.id);
+      const sourceNode = nodeMap.get(edge.source);
+      const targetNode = nodeMap.get(edge.target);
+      const sourceLayout = effectiveLayouts.get(edge.source);
+      const targetLayout = effectiveLayouts.get(edge.target);
+      if (!edgeLayout || !sourceNode || !targetNode || !sourceLayout || !targetLayout) {
+        continue;
+      }
+      const sourceConnections = connections.get(edge.source);
+      const targetConnections = connections.get(edge.target);
+      if (!sourceConnections || !targetConnections) {
+        continue;
+      }
+      sourceConnections.outgoing.push({
+        edgeId: edge.id,
+        side: edgeLayout.sourceSide,
+        ratio: edgeLayout.sourceRatio,
+        label: `调整到「${targetNode.title}」的连线起点`
+      });
+      const sourceBounds = canvasConnectionHandleBounds(
+        sourceLayout,
+        edgeLayout.sourceSide,
+        edgeLayout.sourceRatio
+      );
+      sourceConnections.handles.push({
+        id: canvasConnectionHandleId('source', edge.id),
+        type: 'source',
+        position: CONNECTION_HANDLE_POSITIONS[edgeLayout.sourceSide],
+        ...sourceBounds
+      });
+      targetConnections.incoming.push({
+        edgeId: edge.id,
+        side: edgeLayout.targetSide,
+        ratio: edgeLayout.targetRatio,
+        label: `调整来自「${sourceNode.title}」的连线终点`
+      });
+      const targetBounds = canvasConnectionHandleBounds(
+        targetLayout,
+        edgeLayout.targetSide,
+        edgeLayout.targetRatio
+      );
+      targetConnections.handles.push({
+        id: canvasConnectionHandleId('target', edge.id),
+        type: 'target',
+        position: CONNECTION_HANDLE_POSITIONS[edgeLayout.targetSide],
+        ...targetBounds
+      });
+    }
+    return connections;
+  }, [effectiveConnections, effectiveLayouts, graphEdges, nodeMap, nodes]);
 
   const flowNodes = useMemo<BranchFlowNode[]>(
     () =>
@@ -323,6 +505,7 @@ function CanvasInner({
               ? 'dimmed'
               : 'normal';
         const selectionIndex = selectedIds.length > 1 && selected ? selectedIds.indexOf(node.id) + 1 : null;
+        const connectionHandles = nodeConnections.get(node.id);
         return {
           id: node.id,
           type: 'branchNode',
@@ -331,11 +514,14 @@ function CanvasInner({
           height: nodeLayout.height,
           // Keep controlled re-renders from dropping measured dimensions before the next observer update.
           measured: { width: nodeLayout.width, height: nodeLayout.height },
+          handles: connectionHandles?.handles ?? [],
           data: {
             node,
             visualState,
             selectionIndex,
-            hasIncoming: Boolean(node.parentId || node.sources.length > 0)
+            incomingHandles: connectionHandles?.incoming ?? [],
+            outgoingHandles: connectionHandles?.outgoing ?? [],
+            onConnectionChange: handleConnectionChange
           },
           style: { width: nodeLayout.width, height: nodeLayout.height },
           draggable: true,
@@ -346,12 +532,12 @@ function CanvasInner({
           ariaLabel: `${node.kind === 'merge' ? '合并节点' : '对话节点'}：${node.title}，${node.status}`
         };
       }),
-    [effectiveLayouts, highlighted, nodes, selectedIds, selectedSet]
+    [effectiveLayouts, handleConnectionChange, highlighted, nodeConnections, nodes, selectedIds, selectedSet]
   );
 
   const flowEdges = useMemo<Edge[]>(
     () =>
-      buildGraphEdges(nodes).map((edge) => {
+      graphEdges.map((edge) => {
         const active = selectedIds.length > 0 && highlighted.has(edge.source) && highlighted.has(edge.target);
         const dimmed = selectedIds.length > 0 && !active;
         const color = active ? '#0f766e' : '#8ca0a5';
@@ -359,6 +545,8 @@ function CanvasInner({
           id: edge.id,
           source: edge.source,
           target: edge.target,
+          sourceHandle: canvasConnectionHandleId('source', edge.id),
+          targetHandle: canvasConnectionHandleId('target', edge.id),
           type: 'smoothstep',
           animated: nodeMap.get(edge.target)?.status === 'generating',
           className: `canvas-edge ${active ? 'canvas-edge-active' : ''} ${dimmed ? 'canvas-edge-dimmed' : ''}`,
@@ -375,7 +563,7 @@ function CanvasInner({
           }
         };
       }),
-    [highlighted, nodeMap, nodes, selectedIds.length]
+    [graphEdges, highlighted, nodeMap, selectedIds.length]
   );
 
   useEffect(() => {

@@ -4,10 +4,16 @@ import {
   buildGraphEdges,
   buildOutlineRows,
   CANVAS_COLUMN_GAP,
+  CANVAS_CONNECTION_HANDLE_SIZE,
   CANVAS_NODE_HEIGHT,
   CANVAS_NODE_WIDTH,
+  canvasConnectionHandleBounds,
+  canvasConnectionHandleId,
+  canvasConnectionPointFromPointer,
   canvasNodeContentDensity,
+  clampCanvasConnectionRatio,
   computeGraphDepths,
+  defaultGraphEdgeConnections,
   getAncestorIds,
   highlightedNodeIds,
   layoutGraph,
@@ -102,6 +108,105 @@ describe('canvas graph model', () => {
       kind: 'source'
     });
     expect(edges).toHaveLength(4);
+  });
+
+  it('distributes default connection ratios evenly across shared node edges', () => {
+    const { root, branchA, branchB, merge } = branchFixture();
+    const defaults = defaultGraphEdgeConnections(buildGraphEdges([root, branchA, branchB, merge]));
+
+    expect(defaults.get('parent:root->branch-a')).toEqual({
+      sourceSide: 'right',
+      sourceRatio: 1 / 3,
+      targetSide: 'left',
+      targetRatio: 0.5
+    });
+    expect(defaults.get('parent:root->branch-b')).toEqual({
+      sourceSide: 'right',
+      sourceRatio: 2 / 3,
+      targetSide: 'left',
+      targetRatio: 0.5
+    });
+    expect(defaults.get('source:branch-a->merge')).toEqual({
+      sourceSide: 'right',
+      sourceRatio: 0.5,
+      targetSide: 'left',
+      targetRatio: 1 / 3
+    });
+    expect(defaults.get('source:branch-b->merge')).toEqual({
+      sourceSide: 'right',
+      sourceRatio: 0.5,
+      targetSide: 'left',
+      targetRatio: 2 / 3
+    });
+  });
+
+  it('keeps connection handle geometry relative to the current node size', () => {
+    expect(clampCanvasConnectionRatio(-1)).toBe(0);
+    expect(clampCanvasConnectionRatio(2)).toBe(1);
+    expect(clampCanvasConnectionRatio(0.123456)).toBe(0.1235);
+    expect(clampCanvasConnectionRatio(Number.NaN)).toBe(0.5);
+    expect(canvasConnectionHandleId('source', 'parent:root->branch-a')).toBe(
+      'source:parent:root->branch-a'
+    );
+
+    const half = CANVAS_CONNECTION_HANDLE_SIZE / 2;
+    expect(
+      canvasConnectionHandleBounds({ width: 238, height: 118 }, 'right', 0.5)
+    ).toEqual({
+      x: 238 - half,
+      y: 118 * 0.5 - half,
+      width: CANVAS_CONNECTION_HANDLE_SIZE,
+      height: CANVAS_CONNECTION_HANDLE_SIZE
+    });
+    expect(
+      canvasConnectionHandleBounds({ width: 380, height: 250 }, 'left', 0.8)
+    ).toEqual({
+      x: -half,
+      y: 250 * 0.8 - half,
+      width: CANVAS_CONNECTION_HANDLE_SIZE,
+      height: CANVAS_CONNECTION_HANDLE_SIZE
+    });
+    expect(
+      canvasConnectionHandleBounds({ width: 380, height: 250 }, 'top', 0.25)
+    ).toEqual({
+      x: 380 * 0.25 - half,
+      y: -half,
+      width: CANVAS_CONNECTION_HANDLE_SIZE,
+      height: CANVAS_CONNECTION_HANDLE_SIZE
+    });
+    expect(
+      canvasConnectionHandleBounds({ width: 380, height: 250 }, 'bottom', 0.75)
+    ).toEqual({
+      x: 380 * 0.75 - half,
+      y: 250 - half,
+      width: CANVAS_CONNECTION_HANDLE_SIZE,
+      height: CANVAS_CONNECTION_HANDLE_SIZE
+    });
+  });
+
+  it('selects a node side from the pointer position and clamps ratios on that side', () => {
+    const rect = { left: 100, top: 200, width: 200, height: 100 };
+
+    expect(canvasConnectionPointFromPointer(110, 250, rect)).toEqual({
+      side: 'left',
+      ratio: 0.5
+    });
+    expect(canvasConnectionPointFromPointer(290, 230, rect)).toEqual({
+      side: 'right',
+      ratio: 0.3
+    });
+    expect(canvasConnectionPointFromPointer(250, 210, rect)).toEqual({
+      side: 'top',
+      ratio: 0.75
+    });
+    expect(canvasConnectionPointFromPointer(150, 290, rect)).toEqual({
+      side: 'bottom',
+      ratio: 0.25
+    });
+    expect(canvasConnectionPointFromPointer(50, 100, rect)).toEqual({
+      side: 'top',
+      ratio: 0
+    });
   });
 
   it('highlights a selected node with its full ancestor chain across merges', () => {

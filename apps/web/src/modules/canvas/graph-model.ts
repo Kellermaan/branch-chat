@@ -8,6 +8,9 @@ export const CANVAS_NODE_MAX_WIDTH = 560;
 export const CANVAS_NODE_MAX_HEIGHT = 480;
 export const CANVAS_COLUMN_GAP = 92;
 export const CANVAS_ROW_GAP = 30;
+export const CANVAS_CONNECTION_HANDLE_SIZE = 10;
+
+const CANVAS_CONNECTION_RATIO_PRECISION = 10_000;
 
 export interface GraphPosition {
   x: number;
@@ -58,6 +61,38 @@ export interface GraphEdgeSpec {
   kind: 'parent' | 'source';
 }
 
+export type CanvasConnectionRole = 'source' | 'target';
+export type CanvasConnectionSide = 'top' | 'right' | 'bottom' | 'left';
+
+export const DEFAULT_SOURCE_CONNECTION_SIDE: CanvasConnectionSide = 'right';
+export const DEFAULT_TARGET_CONNECTION_SIDE: CanvasConnectionSide = 'left';
+
+export interface GraphEdgeConnectionLayout {
+  sourceSide: CanvasConnectionSide;
+  sourceRatio: number;
+  targetSide: CanvasConnectionSide;
+  targetRatio: number;
+}
+
+export interface CanvasConnectionPoint {
+  side: CanvasConnectionSide;
+  ratio: number;
+}
+
+export interface CanvasConnectionNodeRect {
+  left: number;
+  top: number;
+  width: number;
+  height: number;
+}
+
+export interface CanvasConnectionHandleBounds {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
 export interface OutlineRow {
   node: NodeView;
   depth: number;
@@ -71,6 +106,126 @@ export function clampCanvasNodeWidth(width: number): number {
 
 export function clampCanvasNodeHeight(height: number): number {
   return Math.min(CANVAS_NODE_MAX_HEIGHT, Math.max(CANVAS_NODE_MIN_HEIGHT, Math.round(height)));
+}
+
+export function clampCanvasConnectionRatio(ratio: number): number {
+  if (!Number.isFinite(ratio)) {
+    return 0.5;
+  }
+  const clamped = Math.min(1, Math.max(0, ratio));
+  return Math.round(clamped * CANVAS_CONNECTION_RATIO_PRECISION) / CANVAS_CONNECTION_RATIO_PRECISION;
+}
+
+export function normalizeCanvasConnectionSide(
+  value: unknown,
+  fallback: CanvasConnectionSide
+): CanvasConnectionSide {
+  return value === 'top' || value === 'right' || value === 'bottom' || value === 'left'
+    ? value
+    : fallback;
+}
+
+export function canvasConnectionHandleId(role: CanvasConnectionRole, edgeId: string): string {
+  return `${role}:${edgeId}`;
+}
+
+export function canvasConnectionHandleBounds(
+  nodeSize: GraphNodeSize,
+  side: CanvasConnectionSide,
+  ratio: number
+): CanvasConnectionHandleBounds {
+  const halfHandle = CANVAS_CONNECTION_HANDLE_SIZE / 2;
+  const normalizedRatio = clampCanvasConnectionRatio(ratio);
+  const width = CANVAS_CONNECTION_HANDLE_SIZE;
+  const height = CANVAS_CONNECTION_HANDLE_SIZE;
+
+  if (side === 'top') {
+    return {
+      x: nodeSize.width * normalizedRatio - halfHandle,
+      y: -halfHandle,
+      width,
+      height
+    };
+  }
+  if (side === 'bottom') {
+    return {
+      x: nodeSize.width * normalizedRatio - halfHandle,
+      y: nodeSize.height - halfHandle,
+      width,
+      height
+    };
+  }
+  return {
+    x: side === 'right' ? nodeSize.width - halfHandle : -halfHandle,
+    y: nodeSize.height * normalizedRatio - halfHandle,
+    width,
+    height
+  };
+}
+
+export function canvasConnectionPointFromPointer(
+  pointerX: number,
+  pointerY: number,
+  rect: CanvasConnectionNodeRect
+): CanvasConnectionPoint {
+  if (rect.width <= 0 || rect.height <= 0) {
+    return { side: DEFAULT_SOURCE_CONNECTION_SIDE, ratio: 0.5 };
+  }
+  const relativeX = (pointerX - rect.left) / rect.width;
+  const relativeY = (pointerY - rect.top) / rect.height;
+  const horizontalDistance = Math.abs(relativeX - 0.5);
+  const verticalDistance = Math.abs(relativeY - 0.5);
+
+  if (horizontalDistance >= verticalDistance) {
+    return {
+      side: relativeX >= 0.5 ? 'right' : 'left',
+      ratio: clampCanvasConnectionRatio(relativeY)
+    };
+  }
+  return {
+    side: relativeY >= 0.5 ? 'bottom' : 'top',
+    ratio: clampCanvasConnectionRatio(relativeX)
+  };
+}
+
+export function defaultGraphEdgeConnections(
+  edges: GraphEdgeSpec[]
+): Map<string, GraphEdgeConnectionLayout> {
+  const outgoing = new Map<string, GraphEdgeSpec[]>();
+  const incoming = new Map<string, GraphEdgeSpec[]>();
+  for (const edge of edges) {
+    const outgoingEdges = outgoing.get(edge.source) ?? [];
+    outgoingEdges.push(edge);
+    outgoing.set(edge.source, outgoingEdges);
+    const incomingEdges = incoming.get(edge.target) ?? [];
+    incomingEdges.push(edge);
+    incoming.set(edge.target, incomingEdges);
+  }
+
+  const sourceRatios = new Map<string, number>();
+  for (const group of outgoing.values()) {
+    group.forEach((edge, index) => {
+      sourceRatios.set(edge.id, (index + 1) / (group.length + 1));
+    });
+  }
+
+  const targetRatios = new Map<string, number>();
+  for (const group of incoming.values()) {
+    group.forEach((edge, index) => {
+      targetRatios.set(edge.id, (index + 1) / (group.length + 1));
+    });
+  }
+
+  const connections = new Map<string, GraphEdgeConnectionLayout>();
+  for (const edge of edges) {
+    connections.set(edge.id, {
+      sourceSide: DEFAULT_SOURCE_CONNECTION_SIDE,
+      sourceRatio: sourceRatios.get(edge.id) ?? 0.5,
+      targetSide: DEFAULT_TARGET_CONNECTION_SIDE,
+      targetRatio: targetRatios.get(edge.id) ?? 0.5
+    });
+  }
+  return connections;
 }
 
 export function canvasNodeContentDensity(width: number, height: number): CanvasNodeContentDensity {

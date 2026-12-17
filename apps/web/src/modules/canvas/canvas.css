@@ -247,16 +247,49 @@
 }
 
 .canvas-node-handle {
-  width: 8px !important;
-  height: 8px !important;
+  z-index: 5;
+  width: 10px !important;
+  height: 10px !important;
+  box-sizing: border-box;
   border: 2px solid #ffffff !important;
+  border-radius: 50%;
   background: #6f9591 !important;
   opacity: 0.72;
+  pointer-events: all !important;
+  cursor: move;
+  user-select: none;
+  transition: background-color 0.12s ease, box-shadow 0.12s ease, opacity 0.12s ease;
 }
 
-.canvas-node-selected .canvas-node-handle {
+.canvas-node-handle::after {
+  content: '';
+  position: absolute;
+  inset: -5px;
+  border-radius: 50%;
+}
+
+.canvas-node-handle-dimmed {
+  opacity: 0.3;
+}
+
+.canvas-node-handle-ancestor {
+  opacity: 0.88;
+}
+
+.canvas-node-handle-selected,
+.canvas-node-handle:hover,
+.canvas-node-handle-dragging {
   background: #0f766e !important;
   opacity: 1;
+}
+
+.canvas-node-handle:hover,
+.canvas-node-handle-dragging {
+  box-shadow: 0 0 0 3px rgba(15, 118, 110, 0.2);
+}
+
+.canvas-node-handle-dragging {
+  cursor: grabbing;
 }
 
 .canvas-flow-wrap .react-flow__resize-control {

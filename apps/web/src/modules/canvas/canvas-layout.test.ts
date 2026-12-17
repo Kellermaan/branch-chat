@@ -1,9 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import {
   applyCanvasLayoutChanges,
+  canvasConnectionStorageKey,
   canvasLayoutStorageKey,
+  readCanvasConnectionLayout,
   readCanvasLayout,
+  sanitizeCanvasConnectionLayout,
   sanitizeCanvasLayout,
+  writeCanvasConnectionLayout,
   writeCanvasLayout
 } from './canvas-layout';
 import { CANVAS_NODE_MAX_HEIGHT, CANVAS_NODE_MAX_WIDTH, CANVAS_NODE_MIN_HEIGHT, CANVAS_NODE_MIN_WIDTH } from './graph-model';
@@ -134,5 +138,72 @@ describe('canvas layout storage', () => {
       width: 238,
       height: 118
     });
+  });
+
+  it('sanitizes connection ratios and clamps values to the node edge', () => {
+    const layouts = sanitizeCanvasConnectionLayout({
+      valid: {
+        sourceSide: 'top',
+        sourceRatio: 0.25,
+        targetSide: 'bottom',
+        targetRatio: 1.5
+      },
+      legacy: { sourceRatio: 0.4, targetRatio: 0.6 },
+      invalidSide: {
+        sourceSide: 'diagonal',
+        sourceRatio: -0.4,
+        targetSide: 'left',
+        targetRatio: 0.75
+      },
+      missing: { sourceRatio: 0.2 },
+      nonNumeric: { sourceRatio: '0.5', targetRatio: 0.5 },
+      list: []
+    });
+
+    expect(layouts).toEqual({
+      valid: {
+        sourceSide: 'top',
+        sourceRatio: 0.25,
+        targetSide: 'bottom',
+        targetRatio: 1
+      },
+      legacy: {
+        sourceSide: 'right',
+        sourceRatio: 0.4,
+        targetSide: 'left',
+        targetRatio: 0.6
+      },
+      invalidSide: {
+        sourceSide: 'right',
+        sourceRatio: 0,
+        targetSide: 'left',
+        targetRatio: 0.75
+      }
+    });
+  });
+
+  it('round-trips connection layouts separately from node layouts', () => {
+    writeCanvasConnectionLayout(threadId, {
+      'parent:root->branch-a': {
+        sourceSide: 'top',
+        sourceRatio: 0.2,
+        targetSide: 'bottom',
+        targetRatio: 0.8
+      }
+    });
+
+    expect(readCanvasConnectionLayout(threadId)).toEqual({
+      'parent:root->branch-a': {
+        sourceSide: 'top',
+        sourceRatio: 0.2,
+        targetSide: 'bottom',
+        targetRatio: 0.8
+      }
+    });
+    expect(readCanvasLayout(threadId)).toEqual({});
+    expect(canvasConnectionStorageKey(threadId)).not.toBe(canvasLayoutStorageKey(threadId));
+
+    window.localStorage.setItem(canvasConnectionStorageKey(threadId), '{broken');
+    expect(readCanvasConnectionLayout(threadId)).toEqual({});
   });
 });

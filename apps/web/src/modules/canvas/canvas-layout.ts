@@ -1,12 +1,19 @@
 import {
+  clampCanvasConnectionRatio,
   clampCanvasNodeHeight,
   clampCanvasNodeWidth,
+  DEFAULT_SOURCE_CONNECTION_SIDE,
+  DEFAULT_TARGET_CONNECTION_SIDE,
+  normalizeCanvasConnectionSide,
+  type GraphEdgeConnectionLayout,
   type CanvasNodeLayout,
   type GraphNodeSize,
   type GraphPosition
 } from './graph-model';
 
 export type CanvasLayoutMap = Record<string, CanvasNodeLayout>;
+export type CanvasConnectionLayout = GraphEdgeConnectionLayout;
+export type CanvasConnectionLayoutMap = Record<string, CanvasConnectionLayout>;
 
 export interface CanvasLayoutChange {
   id: string;
@@ -24,6 +31,7 @@ export interface CanvasLayoutChangeResult {
 }
 
 const STORAGE_PREFIX = 'branch-chat:canvas-layout:v1:';
+const CONNECTION_STORAGE_PREFIX = 'branch-chat:canvas-connections:v1:';
 const MAX_CANVAS_COORDINATE = 1_000_000;
 
 function clampCoordinate(value: number): number {
@@ -32,6 +40,10 @@ function clampCoordinate(value: number): number {
 
 export function canvasLayoutStorageKey(threadId: string): string {
   return `${STORAGE_PREFIX}${threadId}`;
+}
+
+export function canvasConnectionStorageKey(threadId: string): string {
+  return `${CONNECTION_STORAGE_PREFIX}${threadId}`;
 }
 
 export function normalizeCanvasNodeLayout(value: unknown): CanvasNodeLayout | null {
@@ -72,6 +84,45 @@ export function sanitizeCanvasLayout(value: unknown): CanvasLayoutMap {
     const layout = normalizeCanvasNodeLayout(rawLayout);
     if (layout) {
       layouts[nodeId] = layout;
+    }
+  }
+  return layouts;
+}
+
+export function normalizeCanvasConnectionLayout(value: unknown): CanvasConnectionLayout | null {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) {
+    return null;
+  }
+  const candidate = value as Record<string, unknown>;
+  const { sourceSide, sourceRatio, targetSide, targetRatio } = candidate;
+  if (
+    typeof sourceRatio !== 'number' ||
+    !Number.isFinite(sourceRatio) ||
+    typeof targetRatio !== 'number' ||
+    !Number.isFinite(targetRatio)
+  ) {
+    return null;
+  }
+  return {
+    sourceSide: normalizeCanvasConnectionSide(sourceSide, DEFAULT_SOURCE_CONNECTION_SIDE),
+    sourceRatio: clampCanvasConnectionRatio(sourceRatio),
+    targetSide: normalizeCanvasConnectionSide(targetSide, DEFAULT_TARGET_CONNECTION_SIDE),
+    targetRatio: clampCanvasConnectionRatio(targetRatio)
+  };
+}
+
+export function sanitizeCanvasConnectionLayout(value: unknown): CanvasConnectionLayoutMap {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) {
+    return {};
+  }
+  const layouts: CanvasConnectionLayoutMap = {};
+  for (const [edgeId, rawLayout] of Object.entries(value)) {
+    if (!edgeId) {
+      continue;
+    }
+    const layout = normalizeCanvasConnectionLayout(rawLayout);
+    if (layout) {
+      layouts[edgeId] = layout;
     }
   }
   return layouts;
@@ -144,5 +195,34 @@ export function writeCanvasLayout(threadId: string, layouts: CanvasLayoutMap): v
     );
   } catch {
     // Canvas layout is a local view preference; storage failures must not block editing.
+  }
+}
+
+export function readCanvasConnectionLayout(threadId: string): CanvasConnectionLayoutMap {
+  if (!threadId || typeof window === 'undefined') {
+    return {};
+  }
+  try {
+    const stored = window.localStorage.getItem(canvasConnectionStorageKey(threadId));
+    return stored ? sanitizeCanvasConnectionLayout(JSON.parse(stored)) : {};
+  } catch {
+    return {};
+  }
+}
+
+export function writeCanvasConnectionLayout(
+  threadId: string,
+  layouts: CanvasConnectionLayoutMap
+): void {
+  if (!threadId || typeof window === 'undefined') {
+    return;
+  }
+  try {
+    window.localStorage.setItem(
+      canvasConnectionStorageKey(threadId),
+      JSON.stringify(sanitizeCanvasConnectionLayout(layouts))
+    );
+  } catch {
+    // Connection handle positions are a local view preference; storage failures must not block editing.
   }
 }

@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { NodeView } from '@branch-chat/shared';
 import { CanvasWorkspace, type CanvasWorkspaceProps } from './CanvasWorkspace';
-import { canvasLayoutStorageKey } from './canvas-layout';
+import { canvasConnectionStorageKey, canvasLayoutStorageKey } from './canvas-layout';
 
 const modelSnapshot = {
   modelId: '00000000-0000-4000-8000-000000000001',
@@ -72,6 +72,26 @@ class ResizeObserverMock {
   observe() {}
   unobserve() {}
   disconnect() {}
+}
+
+function mockNodeRect(
+  element: Element,
+  rect: { left?: number; top: number; width?: number; height: number }
+) {
+  const left = rect.left ?? 0;
+  const width = rect.width ?? 0;
+  const fullRect = {
+    x: left,
+    y: rect.top,
+    top: rect.top,
+    left,
+    right: left + width,
+    bottom: rect.top + rect.height,
+    width,
+    height: rect.height,
+    toJSON: () => ({})
+  } as DOMRect;
+  vi.spyOn(element, 'getBoundingClientRect').mockReturnValue(fullRect);
 }
 
 beforeEach(() => {
@@ -143,6 +163,238 @@ describe('CanvasWorkspace', () => {
     const node = document.querySelector('[data-node-id="branch-a"]');
     expect(node).toHaveAttribute('data-content-density', 'standard');
     expect(screen.getByText('Answer branch-a')).toBeInTheDocument();
+  });
+
+  it('renders an independent source and target connection handle for each edge', async () => {
+    renderCanvas();
+
+    await screen.findByText('branch-a');
+    const rootNode = document.querySelector('.react-flow__node[data-id="root"]');
+    const branchANode = document.querySelector('.react-flow__node[data-id="branch-a"]');
+    const branchBNode = document.querySelector('.react-flow__node[data-id="branch-b"]');
+
+    expect(rootNode?.querySelectorAll('.canvas-node-handle.source')).toHaveLength(2);
+    expect(rootNode?.querySelectorAll('.canvas-node-handle.target')).toHaveLength(0);
+    expect(branchANode?.querySelectorAll('.canvas-node-handle.target')).toHaveLength(1);
+    expect(branchANode?.querySelectorAll('.canvas-node-handle.source')).toHaveLength(0);
+    expect(branchBNode?.querySelectorAll('.canvas-node-handle.target')).toHaveLength(1);
+    expect(
+      rootNode?.querySelector('.canvas-node-handle.source[data-handleid="source:parent:root->branch-a"]')
+    ).toHaveAttribute('data-handlepos', 'right');
+    expect(
+      branchANode?.querySelector('.canvas-node-handle.target[data-handleid="target:parent:root->branch-a"]')
+    ).toHaveAttribute('data-handlepos', 'left');
+    expect(screen.getByLabelText('调整到「branch-a」的连线起点')).toBeInTheDocument();
+    expect(screen.getByLabelText('调整到「branch-b」的连线起点')).toBeInTheDocument();
+  });
+
+  it('drags both edge endpoints, reroutes immediately, and saves the layout on mouse up', async () => {
+    const threadId = '00000000-0000-4000-8000-000000000101';
+    const onSelectionChange = vi.fn();
+    renderCanvas({ onSelectionChange });
+
+    await screen.findByText('branch-a');
+    const rootNode = document.querySelector('.react-flow__node[data-id="root"]') as HTMLElement;
+    const branchANode = document.querySelector(
+      '.react-flow__node[data-id="branch-a"]'
+    ) as HTMLElement;
+    const sourceHandle = rootNode.querySelector(
+      '.canvas-node-handle.source[data-handleid="source:parent:root->branch-a"]'
+    ) as HTMLElement;
+    const targetHandle = branchANode.querySelector(
+      '.canvas-node-handle.target[data-handleid="target:parent:root->branch-a"]'
+    ) as HTMLElement;
+    const initialRootTransform = rootNode.style.transform;
+    const initialBranchTransform = branchANode.style.transform;
+    const initialPath = document
+      .querySelector('.react-flow__edge[data-id="parent:root->branch-a"] .react-flow__edge-path')
+      ?.getAttribute('d');
+
+    expect(sourceHandle).toBeInTheDocument();
+    expect(targetHandle).toBeInTheDocument();
+    expect(sourceHandle).toHaveClass('nodrag', 'nopan');
+    expect(targetHandle).toHaveClass('nodrag', 'nopan');
+    expect(initialPath).toBeTruthy();
+
+    mockNodeRect(rootNode, { left: 0, top: 100, width: 200, height: 200 });
+    fireEvent.mouseDown(sourceHandle, { button: 0, clientX: 200, clientY: 150 });
+    fireEvent.mouseMove(window, { clientX: 200, clientY: 250 });
+
+    expect(sourceHandle).toHaveStyle({ top: '75%' });
+    const sourceMovedPath = document
+      .querySelector('.react-flow__edge[data-id="parent:root->branch-a"] .react-flow__edge-path')
+      ?.getAttribute('d');
+    expect(sourceMovedPath).not.toBe(initialPath);
+    fireEvent.mouseUp(window, { clientY: 250 });
+
+    mockNodeRect(branchANode, { left: 300, top: 400, width: 200, height: 100 });
+    const beforeTargetPath = document
+      .querySelector('.react-flow__edge[data-id="parent:root->branch-a"] .react-flow__edge-path')
+      ?.getAttribute('d');
+    fireEvent.mouseDown(targetHandle, { button: 0, clientX: 300, clientY: 450 });
+    fireEvent.mouseMove(window, { clientX: 300, clientY: 425 });
+    expect(targetHandle).toHaveStyle({ top: '25%' });
+    expect(
+      document
+        .querySelector('.react-flow__edge[data-id="parent:root->branch-a"] .react-flow__edge-path')
+        ?.getAttribute('d')
+    ).not.toBe(beforeTargetPath);
+    fireEvent.mouseUp(window, { clientY: 425 });
+
+    expect(JSON.parse(window.localStorage.getItem(canvasConnectionStorageKey(threadId)) ?? '{}')).toEqual(
+      expect.objectContaining({
+        'parent:root->branch-a': {
+          sourceSide: 'right',
+          sourceRatio: 0.75,
+          targetSide: 'left',
+          targetRatio: 0.25
+        }
+      })
+    );
+    expect(rootNode.style.transform).toBe(initialRootTransform);
+    expect(branchANode.style.transform).toBe(initialBranchTransform);
+    expect(rootNode).not.toHaveClass('dragging');
+    expect(branchANode).not.toHaveClass('dragging');
+    expect(onSelectionChange).not.toHaveBeenCalled();
+  });
+
+  it('switches a connection handle to another node side while dragging', async () => {
+    const threadId = '00000000-0000-4000-8000-000000000101';
+    const onSelectionChange = vi.fn();
+    renderCanvas({ onSelectionChange });
+
+    await screen.findByText('branch-a');
+    const rootNode = document.querySelector('.react-flow__node[data-id="root"]') as HTMLElement;
+    const branchANode = document.querySelector(
+      '.react-flow__node[data-id="branch-a"]'
+    ) as HTMLElement;
+    const sourceHandle = rootNode.querySelector(
+      '.canvas-node-handle.source[data-handleid="source:parent:root->branch-a"]'
+    ) as HTMLElement;
+    const targetHandle = branchANode.querySelector(
+      '.canvas-node-handle.target[data-handleid="target:parent:root->branch-a"]'
+    ) as HTMLElement;
+    const initialRootTransform = rootNode.style.transform;
+    const initialBranchTransform = branchANode.style.transform;
+    const initialPath = document
+      .querySelector('.react-flow__edge[data-id="parent:root->branch-a"] .react-flow__edge-path')
+      ?.getAttribute('d');
+
+    mockNodeRect(rootNode, { left: 100, top: 100, width: 200, height: 100 });
+    fireEvent.mouseDown(sourceHandle, { button: 0, clientX: 300, clientY: 150 });
+    fireEvent.mouseMove(window, { clientX: 200, clientY: 100 });
+
+    expect(sourceHandle).toHaveAttribute('data-handlepos', 'top');
+    expect(sourceHandle).toHaveStyle({ left: '50%' });
+    expect(
+      document
+        .querySelector('.react-flow__edge[data-id="parent:root->branch-a"] .react-flow__edge-path')
+        ?.getAttribute('d')
+    ).not.toBe(initialPath);
+    fireEvent.mouseUp(window, { clientX: 200, clientY: 100 });
+
+    mockNodeRect(branchANode, { left: 400, top: 300, width: 200, height: 100 });
+    fireEvent.mouseDown(targetHandle, { button: 0, clientX: 400, clientY: 350 });
+    fireEvent.mouseMove(window, { clientX: 500, clientY: 400 });
+
+    expect(targetHandle).toHaveAttribute('data-handlepos', 'bottom');
+    expect(targetHandle).toHaveStyle({ left: '50%' });
+    fireEvent.mouseUp(window, { clientX: 500, clientY: 400 });
+
+    expect(JSON.parse(window.localStorage.getItem(canvasConnectionStorageKey(threadId)) ?? '{}')).toEqual(
+      expect.objectContaining({
+        'parent:root->branch-a': {
+          sourceSide: 'top',
+          sourceRatio: 0.5,
+          targetSide: 'bottom',
+          targetRatio: 0.5
+        }
+      })
+    );
+    expect(rootNode.style.transform).toBe(initialRootTransform);
+    expect(branchANode.style.transform).toBe(initialBranchTransform);
+    expect(onSelectionChange).not.toHaveBeenCalled();
+  });
+
+  it('restores saved connection sides after remount and keeps them on a moved resized node', async () => {
+    const threadId = '00000000-0000-4000-8000-000000000101';
+    window.localStorage.setItem(
+      canvasLayoutStorageKey(threadId),
+      JSON.stringify({
+        root: { x: 300, y: 200, width: 420, height: 300 }
+      })
+    );
+    window.localStorage.setItem(
+      canvasConnectionStorageKey(threadId),
+      JSON.stringify({
+        'parent:root->branch-a': {
+          sourceSide: 'top',
+          sourceRatio: 0.75,
+          targetSide: 'bottom',
+          targetRatio: 0.25
+        }
+      })
+    );
+
+    const firstRender = renderCanvas();
+    await screen.findByText('branch-a');
+    const rootNode = document.querySelector('.react-flow__node[data-id="root"]');
+    const branchANode = document.querySelector('.react-flow__node[data-id="branch-a"]');
+    expect(rootNode).toHaveStyle({
+      width: '420px',
+      height: '300px',
+      transform: 'translate(300px, 200px)'
+    });
+    const rootSourceHandle = rootNode?.querySelector(
+      '.canvas-node-handle.source[data-handleid="source:parent:root->branch-a"]'
+    );
+    const branchTargetHandle = branchANode?.querySelector(
+      '.canvas-node-handle.target[data-handleid="target:parent:root->branch-a"]'
+    );
+    expect(rootSourceHandle).toHaveAttribute('data-handlepos', 'top');
+    expect(rootSourceHandle).toHaveStyle({ left: '75%' });
+    expect(branchTargetHandle).toHaveAttribute('data-handlepos', 'bottom');
+    expect(branchTargetHandle).toHaveStyle({ left: '25%' });
+    expect(
+      document.querySelector('.react-flow__edge[data-id="parent:root->branch-a"] .react-flow__edge-path')
+    ).toBeInTheDocument();
+
+    firstRender.unmount();
+    renderCanvas();
+    await screen.findByText('branch-a');
+    const restoredRootHandle = document
+      .querySelector('.react-flow__node[data-id="root"]')
+      ?.querySelector('.canvas-node-handle.source[data-handleid="source:parent:root->branch-a"]');
+    const restoredTargetHandle = document
+      .querySelector('.react-flow__node[data-id="branch-a"]')
+      ?.querySelector('.canvas-node-handle.target[data-handleid="target:parent:root->branch-a"]');
+    expect(restoredRootHandle).toHaveAttribute('data-handlepos', 'top');
+    expect(restoredRootHandle).toHaveStyle({ left: '75%' });
+    expect(restoredTargetHandle).toHaveAttribute('data-handlepos', 'bottom');
+    expect(restoredTargetHandle).toHaveStyle({ left: '25%' });
+  });
+
+  it('maps legacy saved connection ratios to right and left sides', async () => {
+    const threadId = '00000000-0000-4000-8000-000000000101';
+    window.localStorage.setItem(
+      canvasConnectionStorageKey(threadId),
+      JSON.stringify({
+        'parent:root->branch-a': { sourceRatio: 0.75, targetRatio: 0.25 }
+      })
+    );
+
+    renderCanvas();
+    await screen.findByText('branch-a');
+    const rootSourceHandle = document
+      .querySelector('.react-flow__node[data-id="root"]')
+      ?.querySelector('.canvas-node-handle.source[data-handleid="source:parent:root->branch-a"]');
+    const branchTargetHandle = document
+      .querySelector('.react-flow__node[data-id="branch-a"]')
+      ?.querySelector('.canvas-node-handle.target[data-handleid="target:parent:root->branch-a"]');
+    expect(rootSourceHandle).toHaveAttribute('data-handlepos', 'right');
+    expect(rootSourceHandle).toHaveStyle({ top: '75%' });
+    expect(branchTargetHandle).toHaveAttribute('data-handlepos', 'left');
+    expect(branchTargetHandle).toHaveStyle({ top: '25%' });
   });
 
   it('shows recorded token usage at the default node size', async () => {
