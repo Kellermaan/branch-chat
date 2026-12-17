@@ -639,6 +639,61 @@ describe('AccountBackupService', () => {
     expect(JSON.stringify(imported)).not.toContain('password-12345');
   });
 
+  it('preserves multiple root nodes through export, preview, and import', async () => {
+    const fixture = await createFixture();
+    insertNode(fixture.db, {
+      userId: fixture.userA.id,
+      threadId: fixture.threadOneId,
+      title: 'Additional Root',
+      question: 'Additional root question',
+      answer: 'Additional root answer',
+      modelSnapshot: {
+        modelId: fixture.systemModel.modelId,
+        source: fixture.systemModel.source,
+        name: fixture.systemModel.name,
+        providerModel: fixture.systemModel.providerModel,
+        contextWindow: fixture.systemModel.contextWindow,
+        maxOutput: fixture.systemModel.maxOutput,
+        inputPricePer1M: fixture.systemModel.inputPricePer1M,
+        outputPricePer1M: fixture.systemModel.outputPricePer1M
+      },
+      createdAt: '2026-12-15T01:07:00.000Z'
+    });
+
+    const backup = parseBackup(fixture.backupService.exportBackup(fixture.userA.id).content);
+    const exportedRoots = backup.nodes.filter(
+      (node) =>
+        node.threadId === fixture.threadOneId &&
+        node.parentId === null &&
+        node.kind === 'message'
+    );
+    expect(exportedRoots.map((node) => node.title)).toEqual(
+      expect.arrayContaining(['Root', 'Additional Root'])
+    );
+
+    const preview = fixture.backupService.previewImport(fixture.userA.id, backup);
+    expect(preview.nodeCount).toBe(9);
+
+    await fixture.backupService.importBackup(fixture.userA.id, {
+      backup,
+      currentPassword: 'password-12345',
+      confirmReplace: true
+    });
+
+    const importedThread = fixture.db
+      .prepare("SELECT id FROM threads WHERE user_id = ? AND title = 'Backup Thread'")
+      .get(fixture.userA.id) as { id: string };
+    const importedRoots = fixture.db
+      .prepare(
+        "SELECT title, parent_id FROM nodes WHERE thread_id = ? AND parent_id IS NULL AND kind = 'message' ORDER BY title"
+      )
+      .all(importedThread.id) as Array<{ title: string; parent_id: string | null }>;
+    expect(importedRoots).toEqual([
+      { title: 'Additional Root', parent_id: null },
+      { title: 'Root', parent_id: null }
+    ]);
+  });
+
   it('rejects invalid backups before touching existing data or stopping active work', async () => {
     const { db, userA, backupService } = await createFixture();
     const backup = parseBackup(backupService.exportBackup(userA.id).content);
@@ -670,15 +725,6 @@ describe('AccountBackupService', () => {
         mutate: (candidate) => {
           const merge = candidate.nodes.find((node) => node.title === 'Merge AB')!;
           merge.sources[0].sourceNodeId = candidate.nodes.find((node) => node.title === 'Second Root')!.id;
-        }
-      },
-      {
-        name: 'duplicate root nodes',
-        code: 'INVALID_BACKUP',
-        issue: '多个普通根节点',
-        mutate: (candidate) => {
-          const root = candidate.nodes.find((node) => node.title === 'Root')!;
-          candidate.nodes.push({ ...root, id: newId(), title: 'Duplicate Root', sources: [] });
         }
       },
       {

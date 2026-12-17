@@ -657,7 +657,6 @@ export class AccountBackupService {
 
     const threadIds = new Set(backup.threads.map((thread) => thread.id));
     const nodeById = new Map(backup.nodes.map((node) => [node.id, node]));
-    const rootCounts = new Map<string, number>();
 
     for (const model of backup.personalModels) {
       assertSafeModelUrlSyntax(model.baseUrl, issues, model.name);
@@ -676,8 +675,6 @@ export class AccountBackupService {
         } else if (parent.status !== 'completed') {
           issues.push(`节点 ${node.id} 的父节点不是已完成状态。`);
         }
-      } else if (node.kind === 'message') {
-        rootCounts.set(node.threadId, (rootCounts.get(node.threadId) ?? 0) + 1);
       }
 
       if (node.kind === 'merge' && node.parentId !== null) {
@@ -713,11 +710,6 @@ export class AccountBackupService {
       }
     }
 
-    for (const count of rootCounts.values()) {
-      if (count > 1) {
-        issues.push('同一会话中存在多个普通根节点。');
-      }
-    }
     if (hasRelationshipCycle(backup.nodes, new Set(nodeById.keys()))) {
       issues.push('节点父子或合并来源关系存在环。');
     }
