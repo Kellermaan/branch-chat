@@ -23,6 +23,29 @@ export interface CanvasNodeLayout extends GraphPosition, GraphNodeSize {}
 
 export type CanvasNodeContentDensity = 'compact' | 'standard' | 'expanded' | 'detailed';
 
+export interface CanvasNodeContent {
+  title: string;
+  question: string;
+  answer: string;
+}
+
+export interface CanvasNodeContentPlan {
+  titleLines: number;
+  questionLines: number;
+  answerLines: number;
+}
+
+const CANVAS_NODE_HORIZONTAL_CHROME = 24;
+const CANVAS_NODE_VERTICAL_CHROME = 64;
+const CANVAS_NODE_TITLE_FONT_SIZE = 13;
+const CANVAS_NODE_TEXT_FONT_SIZE = 11;
+const CANVAS_NODE_TITLE_LINE_HEIGHT = 18;
+const CANVAS_NODE_TEXT_LINE_HEIGHT = 16;
+const CANVAS_NODE_CONTENT_GAP = 4;
+const CANVAS_NODE_MAX_TITLE_LINES = 4;
+const CANVAS_NODE_MAX_QUESTION_LINES = 3;
+const CANVAS_NODE_MAX_ANSWER_LINES = 20;
+
 export interface GraphLayout {
   positions: Map<string, GraphPosition>;
   depths: Map<string, number>;
@@ -61,6 +84,124 @@ export function canvasNodeContentDensity(width: number, height: number): CanvasN
     return 'expanded';
   }
   return 'standard';
+}
+
+function estimatedTextLines(
+  text: string,
+  availableWidth: number,
+  fontSize: number,
+  maxLines: number
+): number {
+  const normalized = text.replace(/\s+/g, ' ').trim();
+  if (!normalized || maxLines <= 0) {
+    return 0;
+  }
+
+  let lineWidth = 0;
+  let lines = 1;
+  for (const character of normalized) {
+    const codePoint = character.codePointAt(0) ?? 0;
+    const characterWidth =
+      character === ' '
+        ? fontSize * 0.32
+        : codePoint >= 0x2e80
+          ? fontSize
+          : fontSize * 0.6;
+    if (lineWidth > 0 && lineWidth + characterWidth > availableWidth) {
+      lines += 1;
+      lineWidth = characterWidth;
+      if (lines >= maxLines) {
+        return maxLines;
+      }
+      continue;
+    }
+    lineWidth += characterWidth;
+  }
+  return Math.min(lines, maxLines);
+}
+
+export function planCanvasNodeContent(
+  width: number,
+  height: number,
+  content: CanvasNodeContent
+): CanvasNodeContentPlan {
+  const availableWidth = Math.max(1, width - CANVAS_NODE_HORIZONTAL_CHROME);
+  const availableHeight = Math.max(0, height - CANVAS_NODE_VERTICAL_CHROME);
+  const blocks = [
+    {
+      key: 'title' as const,
+      needed: estimatedTextLines(
+        content.title,
+        availableWidth,
+        CANVAS_NODE_TITLE_FONT_SIZE,
+        CANVAS_NODE_MAX_TITLE_LINES
+      ),
+      lineHeight: CANVAS_NODE_TITLE_LINE_HEIGHT,
+      lines: 0
+    },
+    {
+      key: 'question' as const,
+      needed: estimatedTextLines(
+        content.question,
+        availableWidth,
+        CANVAS_NODE_TEXT_FONT_SIZE,
+        CANVAS_NODE_MAX_QUESTION_LINES
+      ),
+      lineHeight: CANVAS_NODE_TEXT_LINE_HEIGHT,
+      lines: 0
+    },
+    {
+      key: 'answer' as const,
+      needed: estimatedTextLines(
+        content.answer,
+        availableWidth,
+        CANVAS_NODE_TEXT_FONT_SIZE,
+        CANVAS_NODE_MAX_ANSWER_LINES
+      ),
+      lineHeight: CANVAS_NODE_TEXT_LINE_HEIGHT,
+      lines: 0
+    }
+  ];
+
+  let remainingHeight = availableHeight;
+  let visibleBlocks = 0;
+  for (const block of blocks) {
+    if (block.needed === 0) {
+      continue;
+    }
+    const cost = block.lineHeight + (visibleBlocks > 0 ? CANVAS_NODE_CONTENT_GAP : 0);
+    if (remainingHeight < cost) {
+      continue;
+    }
+    block.lines = 1;
+    remainingHeight -= cost;
+    visibleBlocks += 1;
+  }
+
+  const addLines = (key: 'title' | 'question' | 'answer', cap: number) => {
+    const block = blocks.find((candidate) => candidate.key === key);
+    if (!block || block.lines === 0) {
+      return;
+    }
+    while (block.lines < cap && remainingHeight >= block.lineHeight) {
+      block.lines += 1;
+      remainingHeight -= block.lineHeight;
+    }
+  };
+
+  const [titleBlock, questionBlock, answerBlock] = blocks;
+  addLines('title', Math.min(titleBlock.needed, 2));
+  addLines('question', Math.min(questionBlock.needed, 2));
+  addLines('answer', Math.min(answerBlock.needed, 4));
+  addLines('title', titleBlock.needed);
+  addLines('question', questionBlock.needed);
+  addLines('answer', answerBlock.needed);
+
+  return {
+    titleLines: titleBlock.lines,
+    questionLines: questionBlock.lines,
+    answerLines: answerBlock.lines
+  };
 }
 
 function dependencyIds(node: NodeView, nodeMap: Map<string, NodeView>): string[] {

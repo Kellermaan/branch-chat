@@ -17,7 +17,8 @@ import {
   CANVAS_NODE_MIN_HEIGHT,
   CANVAS_NODE_MIN_WIDTH,
   CANVAS_NODE_WIDTH,
-  canvasNodeContentDensity
+  canvasNodeContentDensity,
+  planCanvasNodeContent
 } from './graph-model';
 
 export type CanvasVisualState = 'selected' | 'ancestor' | 'normal' | 'dimmed';
@@ -56,11 +57,19 @@ export function BranchNode({ data, width, height }: NodeProps<BranchFlowNode>) {
   );
   const questionPreview = truncateText(node.question, 600);
   const answerPreview = node.answer ? truncateText(node.answer, 900) : '';
-  const showAnswer = answerPreview.length > 0 && (density === 'expanded' || density === 'detailed');
+  const contentPlan = planCanvasNodeContent(
+    width ?? CANVAS_NODE_WIDTH,
+    height ?? CANVAS_NODE_HEIGHT,
+    {
+      title: node.title,
+      question: questionPreview,
+      answer: answerPreview
+    }
+  );
+  const showQuestion = questionPreview.length > 0 && contentPlan.questionLines > 0;
+  const showAnswer = answerPreview.length > 0 && contentPlan.answerLines > 0;
   const tokenTotal = (node.promptTokens ?? 0) + (node.completionTokens ?? 0);
-  const showTokens =
-    (density === 'expanded' || density === 'detailed') &&
-    (node.promptTokens !== null || node.completionTokens !== null);
+  const showTokens = node.promptTokens !== null || node.completionTokens !== null;
   return (
     <>
       <NodeResizer
@@ -100,10 +109,30 @@ export function BranchNode({ data, width, height }: NodeProps<BranchFlowNode>) {
           </span>
         </div>
         <div className="canvas-node-body">
-          <strong className="canvas-node-title" title={node.title}>{node.title}</strong>
-          <p className="canvas-node-question" title={node.question}>{questionPreview}</p>
+          <strong
+            className="canvas-node-title"
+            title={node.title}
+            style={{ WebkitLineClamp: Math.max(1, contentPlan.titleLines) }}
+          >
+            {node.title}
+          </strong>
+          {showQuestion ? (
+            <p
+              className="canvas-node-question"
+              title={node.question}
+              style={{ WebkitLineClamp: contentPlan.questionLines }}
+            >
+              {questionPreview}
+            </p>
+          ) : null}
           {showAnswer ? (
-            <p className="canvas-node-answer" title={node.answer}>{answerPreview}</p>
+            <p
+              className="canvas-node-answer"
+              title={node.answer}
+              style={{ WebkitLineClamp: contentPlan.answerLines }}
+            >
+              {answerPreview}
+            </p>
           ) : null}
         </div>
         <div className="canvas-node-foot">

@@ -11,6 +11,7 @@ import {
   getAncestorIds,
   highlightedNodeIds,
   layoutGraph,
+  planCanvasNodeContent,
   selectionHasNewMerge
 } from './graph-model';
 
@@ -185,6 +186,30 @@ describe('canvas graph model', () => {
     expect(canvasNodeContentDensity(380, 250)).toBe('detailed');
     expect(canvasNodeContentDensity(180, 480)).toBe('detailed');
     expect(canvasNodeContentDensity(560, 150)).toBe('expanded');
+  });
+
+  it('allocates node content lines from the actual available space', () => {
+    const content = {
+      title: 'Short title',
+      question: 'Question',
+      answer: 'Answer text '.repeat(20)
+    };
+
+    expect(planCanvasNodeContent(238, 108, content).answerLines).toBe(0);
+
+    const medium = planCanvasNodeContent(238, 140, content);
+    expect(medium.titleLines).toBe(1);
+    expect(medium.questionLines).toBe(1);
+    expect(medium.answerLines).toBeGreaterThanOrEqual(2);
+
+    const expanded = planCanvasNodeContent(380, 250, content);
+    expect(expanded.answerLines).toBeGreaterThan(medium.answerLines);
+
+    const longTitle = planCanvasNodeContent(238, 140, {
+      ...content,
+      title: 'Long title '.repeat(12)
+    });
+    expect(longTitle.answerLines).toBeLessThanOrEqual(medium.answerLines);
   });
 
   it('detects a newly added merge so the canvas can run a full relayout', () => {

@@ -173,7 +173,7 @@
   display: -webkit-box;
   overflow: hidden;
   -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
+  -webkit-line-clamp: 1;
   min-height: 0;
   color: #172126;
   font-size: 13px;
@@ -206,38 +206,6 @@
   line-height: 1.4;
   overflow-wrap: anywhere;
   white-space: normal;
-}
-
-.canvas-node-density-compact .canvas-node-kind-label {
-  display: none;
-}
-
-.canvas-node-density-compact .canvas-node-title {
-  -webkit-line-clamp: 1;
-}
-
-.canvas-node-density-standard .canvas-node-title {
-  -webkit-line-clamp: 2;
-}
-
-.canvas-node-density-expanded .canvas-node-title {
-  -webkit-line-clamp: 3;
-}
-
-.canvas-node-density-detailed .canvas-node-title {
-  -webkit-line-clamp: 4;
-}
-
-.canvas-node-density-expanded .canvas-node-question {
-  -webkit-line-clamp: 2;
-}
-
-.canvas-node-density-detailed .canvas-node-question {
-  -webkit-line-clamp: 3;
-}
-
-.canvas-node-density-detailed .canvas-node-answer {
-  -webkit-line-clamp: 3;
 }
 
 .canvas-node-foot {

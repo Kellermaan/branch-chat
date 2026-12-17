@@ -128,6 +128,35 @@ describe('CanvasWorkspace', () => {
     expect(node?.closest('.react-flow__node')).toHaveStyle({ width: '380px', height: '250px' });
   });
 
+  it('keeps the answer visible when a resized node still has available space', async () => {
+    const threadId = '00000000-0000-4000-8000-000000000101';
+    window.localStorage.setItem(
+      canvasLayoutStorageKey(threadId),
+      JSON.stringify({
+        'branch-a': { x: 420, y: 240, width: 238, height: 140 }
+      })
+    );
+
+    renderCanvas();
+
+    await screen.findByText('branch-a');
+    const node = document.querySelector('[data-node-id="branch-a"]');
+    expect(node).toHaveAttribute('data-content-density', 'standard');
+    expect(screen.getByText('Answer branch-a')).toBeInTheDocument();
+  });
+
+  it('shows recorded token usage at the default node size', async () => {
+    const tokenNode = node('branch-a', {
+      parentId: 'root',
+      promptTokens: 1200,
+      completionTokens: 300
+    });
+
+    renderCanvas({ nodes: [node('root'), tokenNode], selectedIds: ['branch-a'] });
+
+    expect(await screen.findByText('1,500 tokens')).toBeInTheDocument();
+  });
+
   it('keeps saved manual positions and sizes when a new merge node is added', async () => {
     const threadId = '00000000-0000-4000-8000-000000000101';
     window.localStorage.setItem(
