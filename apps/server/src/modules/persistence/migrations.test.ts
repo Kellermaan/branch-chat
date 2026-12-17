@@ -63,10 +63,10 @@ afterEach(() => {
 });
 
 describe('persistence migrations', () => {
-  it('applies the initial schema idempotently', () => {
+  it('applies the schema migrations idempotently', () => {
     db = createInMemoryDatabase();
     const firstCount = db.prepare('SELECT COUNT(*) AS count FROM schema_migrations').get() as { count: number };
-    expect(firstCount.count).toBe(1);
+    expect(firstCount.count).toBe(2);
 
     db.close();
     db = createInMemoryDatabase();
@@ -91,14 +91,24 @@ describe('persistence migrations', () => {
     );
   });
 
-  it('enforces one root message and one generating node per thread', () => {
+  it('allows multiple root messages while enforcing one generating node per thread', () => {
     const database = createInMemoryDatabase();
     db = database;
     seedUser(database);
     seedThread(database);
     seedNode(database, { id: 'root' });
+    seedNode(database, { id: 'second-root' });
 
-    expect(() => seedNode(database, { id: 'second-root' })).toThrow();
+    const roots = database
+      .prepare("SELECT id FROM nodes WHERE thread_id = 'thread-1' AND parent_id IS NULL AND kind = 'message' ORDER BY id")
+      .all()
+      .map((row) => (row as { id: string }).id);
+    expect(roots).toEqual(['root', 'second-root']);
+    expect(
+      database
+        .prepare("SELECT name FROM sqlite_master WHERE type = 'index' AND name = 'idx_nodes_one_root_per_thread'")
+        .get()
+    ).toBeUndefined();
 
     seedNode(database, { id: 'generating-1', parentId: 'root', status: 'generating' });
     expect(() => seedNode(database, { id: 'generating-2', parentId: 'root', status: 'generating' })).toThrow();
