@@ -21,6 +21,7 @@ The initial repository baseline had no application code and the local environmen
 - Use TypeScript 5.9 in strict mode across the workspace.
 - Use Express 5 with a `createApp()` factory so integration tests can inject a database, email sender, model client, clock, and configuration.
 - In production, the server serves the built web assets and the API from the same origin. In development, Vite proxies `/api` to the server.
+- Provide an optional multi-stage Docker image and Compose service for single-node production deployment. The image runs as a non-root user, serves the built web assets and `/api/*` on port 3001, checks `/api/health`, and persists SQLite at `/data`; Compose injects required production settings and a named data volume. Docker is not required for local development.
 
 ### Persistence
 
@@ -112,7 +113,7 @@ The initial repository baseline had no application code and the local environmen
 
 ## Consequences
 
-- P0 can run locally and deploy as one Node service with a persistent SQLite volume.
+- P0 can run locally without Docker and deploy either directly on Node 22 or through the optional multi-stage container image with a persistent SQLite volume.
 - Horizontal scaling is not supported by the SQLite deployment mode; multi-instance deployment requires the future PostgreSQL adapter and shared job coordination.
 - In-process jobs are recovered as `interrupted` after a restart, matching the PRD requirement to preserve partial content and allow retry.
 - The context tree and merge model are slightly more complex than a linear transcript, but they make merge semantics, previews, exports, and token budgets consistent.

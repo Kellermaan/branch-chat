@@ -105,7 +105,9 @@ type ContextEntry =
 
 ## Deployment
 
-P0 deployment is a single Node 22 service with a persistent volume. Build the web and server packages with `pnpm build`, then run the server with `NODE_ENV=production pnpm start`. Express serves the built web assets and `/api/*` from the same origin.
+P0 deployment is a single Node 22 service with a persistent volume. Build the web and server packages with `pnpm build`, then run the server with `NODE_ENV=production pnpm start`, or build and run the optional multi-stage image defined by `Dockerfile` and `compose.yaml`. Express serves the built web assets and `/api/*` from the same origin.
+
+The Docker image builds the web and server packages, installs only the server production dependencies, runs as the non-root `node` user, exposes port 3001, and checks `/api/health`. Compose requires the production environment values and mounts the named `branch-chat-data` volume at `/data`. Docker remains optional for local development and does not change the single-node SQLite constraints below.
 
 Required production settings are documented in `.env.example` and the README. The key operational constraints are:
 
