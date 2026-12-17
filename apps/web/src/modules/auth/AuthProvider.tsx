@@ -37,11 +37,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     staleTime: 30_000
   });
 
+  const clearSessionState = useCallback(() => {
+    setCsrfToken(null);
+    queryClient.setQueryData(queryKeys.auth.me, null);
+    queryClient.removeQueries({ predicate: (query) => query.queryKey[0] !== 'auth' });
+    queryClient.getMutationCache().clear();
+  }, [queryClient]);
+
   useEffect(() => {
     setUnauthorizedHandler(() => {
-      setCsrfToken(null);
-      queryClient.setQueryData(queryKeys.auth.me, null);
-      queryClient.removeQueries({ predicate: (query) => query.queryKey[0] !== 'auth' });
+      clearSessionState();
       if (window.location.pathname !== '/login') {
         const returnTo = `${window.location.pathname}${window.location.search}`;
         window.history.replaceState(null, '', `/login?returnTo=${encodeURIComponent(returnTo)}`);
@@ -49,7 +54,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       }
     });
     return () => setUnauthorizedHandler(null);
-  }, [queryClient]);
+  }, [clearSessionState]);
 
   const login = useCallback(
     async (email: string, password: string) => {
@@ -65,11 +70,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     try {
       await authApi.logout();
     } finally {
-      setCsrfToken(null);
-      queryClient.clear();
-      queryClient.setQueryData(queryKeys.auth.me, null);
+      clearSessionState();
     }
-  }, [queryClient]);
+  }, [clearSessionState]);
 
   const refresh = useCallback(async () => {
     await queryClient.invalidateQueries({ queryKey: queryKeys.auth.me });
