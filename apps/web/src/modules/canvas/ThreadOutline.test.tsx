@@ -162,4 +162,58 @@ describe('ThreadOutline', () => {
 
     expect(screen.getByRole('button', { name: /^Leaf topic/ })).toBeInTheDocument();
   });
+
+  it('collapses merge nodes and their children that depend on a collapsed branch through sources', () => {
+    const root = node('root', { title: 'Root topic', createdAt: '2026-12-16T00:00:01.000Z' });
+    const branchA = node('branch-a', {
+      parentId: 'root',
+      title: 'Branch A',
+      createdAt: '2026-12-16T00:00:02.000Z'
+    });
+    const branchB = node('branch-b', {
+      parentId: 'root',
+      title: 'Branch B',
+      createdAt: '2026-12-16T00:00:03.000Z'
+    });
+    const merge = node('merge', {
+      kind: 'merge',
+      title: 'Merged conclusion',
+      createdAt: '2026-12-16T00:00:04.000Z',
+      sources: [
+        { nodeId: 'branch-a', title: 'Branch A', position: 1, status: 'completed' },
+        { nodeId: 'branch-b', title: 'Branch B', position: 2, status: 'completed' }
+      ]
+    });
+    const mergeChild = node('merge-child', {
+      parentId: 'merge',
+      title: 'After merge',
+      createdAt: '2026-12-16T00:00:05.000Z'
+    });
+
+    render(
+      <ThreadOutline
+        nodes={[root, branchA, branchB, merge, mergeChild]}
+        selectedIds={[]}
+        onSelectNode={vi.fn()}
+      />
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: '隐藏 Root topic 的子节点' }));
+
+    expect(screen.queryByRole('button', { name: /^Branch A/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Branch B/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Merged conclusion/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^After merge/ })).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: '展开 Root topic 的子节点' }));
+
+    expect(screen.getByRole('button', { name: /^Merged conclusion/ })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^After merge/ })).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: '隐藏 Branch A 的子节点' }));
+
+    expect(screen.getByRole('button', { name: /^Branch B/ })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Merged conclusion/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^After merge/ })).not.toBeInTheDocument();
+  });
 });

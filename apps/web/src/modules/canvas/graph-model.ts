@@ -851,14 +851,25 @@ export function layoutGraph(
   return { positions, depths };
 }
 
-export function buildOutlineRows(nodes: NodeView[]): OutlineRow[] {
-  const depths = computeGraphDepths(nodes);
-  const childCounts = new Map<string, number>();
+export function outlineChildrenByNode(nodes: NodeView[]): Map<string, string[]> {
+  const nodeMap = new Map(nodes.map((node) => [node.id, node]));
+  const childrenByNode = new Map<string, string[]>();
   for (const node of nodes) {
-    if (node.parentId) {
-      childCounts.set(node.parentId, (childCounts.get(node.parentId) ?? 0) + 1);
+    for (const dependencyId of new Set(dependencyIds(node, nodeMap))) {
+      const children = childrenByNode.get(dependencyId);
+      if (children) {
+        children.push(node.id);
+      } else {
+        childrenByNode.set(dependencyId, [node.id]);
+      }
     }
   }
+  return childrenByNode;
+}
+
+export function buildOutlineRows(nodes: NodeView[]): OutlineRow[] {
+  const depths = computeGraphDepths(nodes);
+  const childrenByNode = outlineChildrenByNode(nodes);
   return [...nodes]
     .sort((left, right) => {
       const depthDifference = (depths.get(left.id) ?? 0) - (depths.get(right.id) ?? 0);
@@ -867,7 +878,7 @@ export function buildOutlineRows(nodes: NodeView[]): OutlineRow[] {
     .map((node) => ({
       node,
       depth: depths.get(node.id) ?? 0,
-      childCount: childCounts.get(node.id) ?? 0,
+      childCount: childrenByNode.get(node.id)?.length ?? 0,
       sourceTitles: node.sources.map((source) => source.title)
     }));
 }

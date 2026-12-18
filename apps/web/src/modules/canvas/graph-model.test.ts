@@ -232,6 +232,9 @@ describe('canvas graph model', () => {
 
     expect(rows.map((row) => row.node.id)).toEqual(['root', 'branch-a', 'branch-b', 'merge']);
     expect(rows[0].childCount).toBe(2);
+    expect(rows[1].childCount).toBe(1);
+    expect(rows[2].childCount).toBe(1);
+    expect(rows[3].childCount).toBe(0);
     expect(rows[3].sourceTitles).toEqual(['branch-a', 'branch-b']);
   });
 

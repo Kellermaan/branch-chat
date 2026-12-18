@@ -2,7 +2,7 @@ import { useMemo, useState, type CSSProperties } from 'react';
 import { ChevronDown, ChevronRight, GitMerge, ListTree, MessageSquare } from 'lucide-react';
 import { NODE_STATUS_LABELS, type NodeView } from '@branch-chat/shared';
 import { NodeStatusIcon } from './BranchNode';
-import { buildOutlineRows, type OutlineRow } from './graph-model';
+import { buildOutlineRows, outlineChildrenByNode, type OutlineRow } from './graph-model';
 import './canvas.css';
 
 export interface ThreadOutlineProps {
@@ -13,24 +13,11 @@ export interface ThreadOutlineProps {
 
 function filterVisibleRows(
   rows: OutlineRow[],
-  nodes: NodeView[],
+  childrenByNode: ReadonlyMap<string, string[]>,
   collapsedIds: ReadonlySet<string>
 ): OutlineRow[] {
   if (collapsedIds.size === 0) {
     return rows;
-  }
-
-  const childrenByParent = new Map<string, string[]>();
-  for (const node of nodes) {
-    if (!node.parentId) {
-      continue;
-    }
-    const children = childrenByParent.get(node.parentId);
-    if (children) {
-      children.push(node.id);
-    } else {
-      childrenByParent.set(node.parentId, [node.id]);
-    }
   }
 
   const hiddenIds = new Set<string>();
@@ -40,7 +27,7 @@ function filterVisibleRows(
     if (!parentId) {
       continue;
     }
-    for (const childId of childrenByParent.get(parentId) ?? []) {
+    for (const childId of childrenByNode.get(parentId) ?? []) {
       if (hiddenIds.has(childId)) {
         continue;
       }
@@ -55,7 +42,7 @@ function filterVisibleRows(
 export function ThreadOutline({ nodes, selectedIds, onSelectNode }: ThreadOutlineProps) {
   const [collapsedIds, setCollapsedIds] = useState<Set<string>>(() => new Set());
   const rows = useMemo(
-    () => filterVisibleRows(buildOutlineRows(nodes), nodes, collapsedIds),
+    () => filterVisibleRows(buildOutlineRows(nodes), outlineChildrenByNode(nodes), collapsedIds),
     [nodes, collapsedIds]
   );
 
