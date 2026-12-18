@@ -2,6 +2,32 @@
 
 All notable changes to Branch Chat are documented in this file.
 
+## [0.2.0] - 2026-12-18
+
+Adds multi-root canvases, outline navigation controls, current-viewport vector export, and a browser brand icon.
+
+### Highlights
+
+- A canvas can hold multiple independent root nodes; the root composer places each new root inside the current viewport and shifts to the nearest free slot when that space is occupied.
+- The sidebar creation action is now "New canvas", and account backups preserve multiple root nodes per canvas.
+- The outline view supports per-node expand and collapse, hiding the full descendant subtree including nodes linked through merge sources.
+- The canvas toolbar exports the current viewport as vector SVG or vector PDF, preserving node positions, sizes, rendered Markdown, selection, ancestor, and dimmed states, connection sides, and edge ratios.
+- Browser tabs and bookmarks show the Branch Chat brand icon shaped like the letters AI with dotted connections, with a local ICO fallback.
+- Internal P0 and P1 phase labels were removed from user-facing copy and documentation.
+
+### Validation
+
+- `pnpm validate`: TypeScript, ESLint, 12 script tests, 104 server tests, 154 web tests, and production builds passed.
+- `docker compose --env-file .env.docker.example -f compose.yaml config --quiet`: passed.
+- `docker compose --env-file .env.docker.example -f compose.yaml --progress=plain build`: passed and produced `branch-chat:0.2.0`.
+- Container smoke test verified `/api/health` and the SPA entry page for `branch-chat:0.2.0`.
+
+### Notes
+
+- Canvas node layout remains browser-local and is not included in exports, account backups, or cross-device sync.
+- Vector export clips to the current viewport and does not include canvas controls, context menus, or connection handles.
+- Docker deployment remains optional and single-node; production still requires real secrets, SMTP configuration, and a TLS reverse proxy.
+
 ## [0.1.2] - 2026-12-17
 
 Adds adaptive node content, richer canvas interactions, and sanitized Markdown answers.

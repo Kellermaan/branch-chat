@@ -7,7 +7,7 @@ A cloud AI conversation canvas for deep exploration. Users can continue branchin
 ## Project Status
 
 - Product requirements: complete, currently at [PRD v0.6.0](./PRD.en.md)
-- Release version: [v0.1.2](./CHANGELOG.md) (adaptive node content and richer canvas interactions)
+- Release version: [v0.2.0](./CHANGELOG.md) (multi-root canvases, outline collapse, vector export, and brand icon)
 - Engineering implementation: core features, automated tests, production build, and the cloud single-node deployment baseline are complete
 - Architecture decision: [ADR-0001](./docs/adr/0001-architecture.md)
 - Architecture overview: [docs/architecture.md](./docs/architecture.md)

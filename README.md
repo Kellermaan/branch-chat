@@ -7,7 +7,7 @@
 ## 项目状态
 
 - 产品需求：已完成，当前版本为 [PRD v0.6.0](./PRD.md)
-- 发布版本：[v0.1.2](./CHANGELOG.md)（自适应节点内容与画布交互增强）
+- 发布版本：[v0.2.0](./CHANGELOG.md)（多根节点画布、大纲折叠、矢量导出与品牌图标）
 - 工程实现：核心功能、自动化测试、生产构建和云端单节点部署基线已落地
 - 架构决策：[ADR-0001](./docs/adr/0001-architecture.md)
 - 架构说明：[docs/architecture.md](./docs/architecture.md)
