@@ -2,6 +2,30 @@
 
 All notable changes to Branch Chat are documented in this file.
 
+## [0.1.2] - 2026-12-17
+
+Adds adaptive node content, richer canvas interactions, and sanitized Markdown answers.
+
+### Highlights
+
+- Node cards allocate content to the available width and height when resized, revealing more rendered Markdown as space increases.
+- Node answers render as sanitized read-only Markdown without exposing raw Markdown markers or unsafe HTML.
+- Right-clicking a node opens an action menu for actions such as adding a child node.
+- Edge connection endpoints can be dragged and switched across any node side, with live edge rerouting.
+- New child and merge nodes are placed near their related nodes while avoiding collisions with existing nodes.
+- Logout state transitions are stabilized to prevent repeated page flashing during sign-out.
+- Product, engineering, and repository documentation remain synchronized in Chinese and English.
+
+### Validation
+
+- `CI=true pnpm validate`: TypeScript, ESLint, 12 script tests, 100 server tests, 138 web tests, and production builds passed.
+- `docker compose --env-file .env.docker.example -f compose.yaml config --quiet`: passed.
+- `docker compose --env-file .env.docker.example -f compose.yaml --progress=plain build`: passed and produced `branch-chat:0.1.2`.
+
+### Notes
+
+- Manual node positions, sizes, and edge connection settings remain browser-local and are not included in exports, account backups, or cross-device sync.
+
 ## [0.1.1] - 2026-12-17
 
 Adds configurable canvas node layouts, optional Docker Compose deployment, and English documentation.
