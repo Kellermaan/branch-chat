@@ -425,6 +425,7 @@ Before declaring a task complete, confirm each item:
 - [ ] Loading, empty, error, offline, unauthorized, and conflict states were checked.
 - [ ] Data migrations, export formats, or API changes include compatibility and rollback notes.
 - [ ] Documentation, ADRs, or deployment configuration were updated as needed; every documentation change was synchronized across Chinese and English, and new documents include bidirectional language-switch links.
+- [ ] Release tasks created an annotated release tag, and the tagged release commit includes the release note for that version.
 - [ ] There is no debug code, temporary secret, real user data, or task-unrelated TODO.
 - [ ] Existing uncommitted user changes were not overwritten or reverted.
 - [ ] The final summary includes the change summary, validation results, and remaining risks.
@@ -440,3 +441,17 @@ Before declaring a task complete, confirm each item:
 - Do not claim unexecuted tests passed, and do not hide failures or limitations.
 - When existing code conflicts with the PRD, point out the difference first; if it is within the current task scope, fix it according to the PRD and record the corresponding AC.
 - When a security risk is found, do not write an insecure implementation even if it is outside the surface requirement; state the minimal correction scope required.
+
+---
+
+## 12. Release and Tag Standards
+
+- Every formal release must create a release tag named `v<major>.<minor>.<patch>` (for example `v0.1.2`), matching `package.json`, the workspace package versions, and the default image tag in `compose.yaml`.
+- A release tag must be an annotated tag that points to the release commit for that version; the first line of the tag message is `Branch Chat vX.Y.Z`, followed by the release note summary for that version.
+- The release commit must carry the release note for its version: in the same commit, add the dated `CHANGELOG.md` entry (`## [X.Y.Z] - YYYY-MM-DD` with Highlights, Validation, and Notes), update the current release version in both README.md and README.en.md, and state the version and release note summary in the `What` and `Behavior` sections of the commit body.
+- A release commit has releasing that version as its single purpose. It may include the version number, the default image tag in `compose.yaml`, `CHANGELOG.md`, and the README version markers as an explicit exception to sections 2.1, 2.2, and 5.3; a tag must not point to a commit that only changes version numbers or only changes documentation.
+- The release note must truthfully record user-visible changes, validation commands actually run with their results, compatibility notes, and known limitations; unexecuted checks must not be claimed.
+- Before releasing, run `pnpm validate` plus the Docker build or smoke checks that match the release scope, and record the actual results in the release note and the commit body `Validation` section.
+- Push the tag together with the release (`git push origin vX.Y.Z`); pushing only the branch does not complete a release.
+- Published release tags must not be moved, deleted, or overwritten; publish a new patch version to correct a release.
+- Do not create or push a release tag unless the user explicitly requests it.

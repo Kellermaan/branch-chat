@@ -425,6 +425,7 @@ feat: update auth and fix some bugs
 - [ ] 已检查 loading、empty、error、offline、unauthorized 和冲突状态。
 - [ ] 数据迁移、导出格式或 API 变化有兼容和回滚说明。
 - [ ] 文档、ADR 或部署配置已按需更新；所有文档改动已同步更新中英文版本，新增文档已提供双向语言切换链接。
+- [ ] 发布类任务已创建 annotated release tag，且 tag 指向的 release commit 已包含对应版本的 release note。
 - [ ] 没有调试代码、临时密钥、真实用户数据或未关联任务的 TODO。
 - [ ] 没有覆盖或回退用户已有的未提交改动。
 - [ ] 最终说明包含改动摘要、验证结果和剩余风险。
@@ -440,4 +441,18 @@ feat: update auth and fix some bugs
 - 不声称未执行的测试通过，不隐藏失败和限制。
 - 发现现有代码与 PRD 不一致时，先指出差异；若属于本次任务范围，按 PRD 修复并记录对应 AC。
 - 发现安全隐患时，即使不在表面需求中，也不要写出不安全的实现；说明需要的最小修正范围。
+
+---
+
+## 12. Release 与 Tag 规范
+
+- 每次正式发布都必须创建 release tag，格式为 `v<major>.<minor>.<patch>`（例如 `v0.1.2`），并与 `package.json`、workspace 包版本和 `compose.yaml` 默认镜像 tag 保持一致。
+- release tag 必须使用 annotated tag，指向该版本的 release commit；tag message 第一行为 `Branch Chat vX.Y.Z`，其后附该版本的 release note 摘要。
+- release commit 必须自带对应版本的 release note：在同一个 commit 中写入 `CHANGELOG.md` 的日期版本条目（`## [X.Y.Z] - YYYY-MM-DD`，包含 Highlights、Validation、Notes），同步更新中英文 README 标注的当前发布版本，并在 commit body 的 `What`、`Behavior` 中写明版本号与 release note 摘要。
+- release commit 以发布该版本为唯一目的，可以同时包含版本号、`compose.yaml` 默认镜像 tag、`CHANGELOG.md` 和 README 版本标注，属于 2.1、2.2 与 5.3 的明确例外；不得让 tag 指向只改版本号或只改文档的提交。
+- release note 必须如实记录该版本的用户可见变化、实际执行的验证命令与结果、兼容性和已知限制；未执行的验证不得写入。
+- 发布前必须完成 `pnpm validate` 和与发布范围匹配的 Docker 构建或冒烟验证，并在 release note 与 commit body 的 `Validation` 中记录实际结果。
+- 推送发布时同步推送 tag（`git push origin vX.Y.Z`）；只推送分支不算完成发布。
+- 已推送的 release tag 不得移动、删除或覆盖；需要修正时发布新的 patch 版本。
+- 用户未明确要求时，不创建、不推送 release tag。
 
